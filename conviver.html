@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conviver Maps · Nova Odessa</title>
+<meta name="claude:search" content="Versão com mapa real (Leaflet, OpenFreeMap e OpenStreetMap) e rota pelas ruas. Totem interativo de mapa de grupos de crescimento (células) para tela touch em eventos de igreja. A pessoa busca por bairro, tipo de grupo ou líder, vê os grupos mais perto com distância e uma linha traçada no mapa, filtra os grupos por categoria, toca num ponto do mapa, deixa nome e WhatsApp e manda uma mensagem pronta direto para o WhatsApp do líder do grupo. Funciona no totem com teclado na tela e no celular. Visual escuro em grafite com laranja, letras pesadas e pontos coloridos sobre um mapa estilizado.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#2a2e38;--bg2:#323744;--land:#3b4150;--line:#4c5363;--ink:#f3f4f7;--mute:#9aa1b1;--or:#ff5a1f;--hv:'Archivo Black',Impact,sans-serif;--tx:Inter,system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#15171c;color:var(--ink);font:16px/1.4 var(--tx);overflow:hidden;user-select:none;-webkit-user-select:none}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0;background:var(--bg);overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.hv{font-family:var(--hv);text-transform:uppercase;letter-spacing:.01em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html.m #logo b{font-size:28px!important}html.m #logo span{white-space:nowrap;font-size:12px}html.m #tag{font-size:9px}html.m .cat.all .sub{display:none}#sbtn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+<div id="stage">
+
+<style>
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#map.drag{cursor:grabbing}
+.dot{transition:opacity .35s,r .35s;cursor:pointer}
+.dot.off{opacity:.07;pointer-events:none}
+.halo{transform-box:fill-box;transform-origin:center;opacity:0;pointer-events:none}
+.halo.pulse{animation:hp 1.6s ease-out infinite}
+.halo.tw{animation:tw 4s ease-in-out infinite}
+.dot.blink{animation:db 1.6s ease-in-out infinite}
+@keyframes hp{0%{opacity:.75;transform:scale(.4)}100%{opacity:0;transform:scale(2.2)}}
+@keyframes tw{0%,70%,100%{opacity:0;transform:scale(.5)}85%{opacity:.45;transform:scale(1.3)}}
+.pin{pointer-events:none}
+@keyframes db{0%,100%{opacity:1}50%{opacity:.55}}
+.lbl{font:800 13px var(--tx);fill:#8790a3;letter-spacing:.12em;pointer-events:none}
+.city{font:44px var(--hv);fill:#4a5162;letter-spacing:.08em;pointer-events:none}
+.sea{font:800 22px var(--tx);fill:#5a6274;letter-spacing:.5em;pointer-events:none}
+#mapwrap{position:absolute;inset:0;overflow:hidden}
+#shade{position:absolute;inset:0 auto 0 0;width:900px;background:linear-gradient(90deg,var(--bg) 62%,transparent);pointer-events:none}
+</style>
+<div id="mapwrap">
+<div id="map"></div>
+<div id="shade"></div>
+</div>
+
+<style>
+#side{position:absolute;left:72px;top:64px;width:560px;bottom:64px;display:flex;flex-direction:column}
+#logo{display:flex;align-items:center;gap:14px}
+#logo b{font:52px/1 var(--hv);letter-spacing:-.03em}
+#logo span{background:var(--or);font:800 20px var(--tx);padding:6px 14px 6px 12px;border-radius:6px;letter-spacing:.06em;display:flex;gap:6px;align-items:center}
+#tag{position:absolute;left:520px;top:18px;width:300px;font:800 14px/1.25 var(--tx);letter-spacing:.12em;text-align:right;color:#cfd3dc}
+h1{font:68px/.96 var(--hv);margin:30px 0 20px;text-transform:uppercase}
+h1 em{font-style:normal;color:var(--or)}
+#stats{display:flex;gap:40px;margin-bottom:18px}
+#sbtn{flex:none;display:flex;align-items:center;gap:14px;height:58px;padding:0 20px;margin-bottom:12px;border-radius:14px;background:#ffffff10;border:2px solid #ffffff1a;color:var(--mute);font:600 19px var(--tx);text-align:left}
+#sbtn svg{color:var(--or);flex:none}#sbtn:active{background:#ffffff1c}
+#stats b{display:block;font:46px/1 var(--hv)}
+#stats small{font:800 12px var(--tx);letter-spacing:.14em;color:var(--mute)}
+#cats{display:flex;flex-direction:column;gap:4px;flex:1}
+.cat{display:flex;align-items:center;gap:14px;height:47px;flex:none;padding:0 18px;border-radius:8px;text-align:left;border-left:4px solid transparent;transition:background .2s,color .2s}
+.cat:hover{background:#ffffff0d}
+.cat .ic{width:38px;font:20px var(--hv);letter-spacing:-.05em}
+.cat .nm{font:21px var(--hv);text-transform:uppercase}
+.cat .sub{font:800 11px var(--tx);letter-spacing:.12em;color:var(--mute);text-transform:uppercase;flex:1}
+.cat i{width:10px;height:10px;border-radius:50%}
+.cat .n{font:800 17px var(--tx);width:44px;text-align:right}
+.cat.on{background:#fff;color:#1b1e25}
+.cat.on .sub{color:#6b7280}
+.cat.all.on{background:#ffffff12;color:var(--ink);border-left-color:var(--or)}
+.cat.all.on .sub{color:var(--mute)}
+.cta{flex:none;background:var(--or);border-radius:40px;height:68px;font:22px var(--hv);text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:14px;box-shadow:0 10px 30px #ff5a1f55;transition:transform .15s}
+.cta:active{transform:scale(.97)}
+</style>
+<aside id="side">
+  <div id="logo"><b>CONVIVER</b><span>◉ MAPS</span><div id="tag">NOVOS COMEÇOS<br>NOVA ODESSA · SP</div></div>
+  <h1>Gente de<br>verdade,<br>vida em<br><em>comum.</em></h1>
+  <div id="stats"></div>
+  <button id="sbtn"><svg viewBox="0 0 24 24" width="24" height="24"><circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M16 16l5.5 5.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>Buscar Conviver, bairro ou seu endereço</span></button>
+  <div id="cats"></div>
+  <button class="cta" id="ctaMain">Quero participar de um Conviver <span>→</span></button>
+</aside>
+
+<style>
+#badge{position:absolute;left:760px;bottom:90px;display:flex;align-items:center;gap:20px;opacity:0;transform:translateY(20px);filter:blur(14px);transition:.5s;pointer-events:none}
+#badge.show{opacity:1;transform:none;filter:none}
+#badge .bi{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;font:30px var(--hv);color:#1b1e25;letter-spacing:-.05em;box-shadow:0 0 40px var(--c)}
+#badge small{font:800 13px var(--tx);letter-spacing:.16em;color:var(--c);text-transform:uppercase}
+#badge b{display:block;font:58px/1 var(--hv);text-transform:uppercase;letter-spacing:-.01em}
+#badge p{margin:4px 0 0;font:600 16px var(--tx);color:#cfd3dc}
+#zoom{position:absolute;right:56px;bottom:56px;display:flex;gap:10px}
+#zoom button{height:60px;min-width:60px;padding:0 20px;border-radius:30px;background:#ffffff14;backdrop-filter:blur(6px);font:800 26px var(--tx)}
+#zoom #all{font:18px var(--hv);text-transform:uppercase}
+#hint{position:absolute;right:56px;top:56px;font:800 13px var(--tx);letter-spacing:.14em;color:var(--mute);background:#0003;backdrop-filter:blur(8px);transition:opacity .3s;padding:10px 16px;border-radius:20px}
+</style>
+<div id="badge"><div class="bi"></div><div><small></small><b></b><p></p></div></div>
+<div id="hint">TOQUE NUM PONTO DO MAPA</div>
+<div id="zoom"><button id="zo" aria-label="Diminuir zoom">−</button><button id="zi" aria-label="Aumentar zoom">+</button><button id="all">Ver tudo</button></div>
+
+<style>
+#card{position:absolute;right:120px;top:190px;width:560px;padding:34px;border-radius:26px;background:#4a5060a8;-webkit-backdrop-filter:blur(26px) saturate(1.4);backdrop-filter:blur(26px) saturate(1.4);border:1px solid #ffffff22;box-shadow:0 30px 80px #0008;opacity:0;transform:translateY(30px) scale(.96);pointer-events:none;transition:.35s cubic-bezier(.2,.9,.3,1.2)}
+#card{filter:blur(12px)}#card.show{opacity:1;transform:none;pointer-events:auto;filter:none}
+#card .top{display:flex;justify-content:space-between;align-items:center}
+#card .pill{background:var(--c);color:#1b1e25;font:800 13px var(--tx);letter-spacing:.16em;padding:6px 14px;border-radius:20px;text-transform:uppercase}
+#card .loc{font:800 13px var(--tx);letter-spacing:.14em;color:#d5d9e2;text-transform:uppercase}
+#card h2{font:50px/1 var(--hv);margin:22px 0;text-transform:uppercase}
+#card .enc{display:flex;align-items:center;justify-content:space-between;background:#2a2e38;border-radius:16px;padding:20px 24px}
+#card .enc small{font:800 12px var(--tx);letter-spacing:.16em;color:var(--mute)}
+#card .enc b{display:block;font:36px/1.1 var(--hv);color:var(--c);text-transform:uppercase}
+#card .enc span{font:700 16px var(--tx)}
+#card .enc .ic{width:66px;height:66px;border-radius:14px;background:#454b59;display:grid;place-items:center;font:22px var(--hv)}
+#card .note{font:500 15px var(--tx);color:#c3c8d3;margin:16px 0 20px}
+#card .row{display:flex;gap:18px;align-items:center}
+#card .cta{flex:1}
+.qr{width:112px;height:112px;background:#fff;border-radius:10px;padding:6px;flex:none}
+.qr svg{width:100%;height:100%;display:block}
+.qrt{font:800 12px/1.3 var(--tx);letter-spacing:.12em;color:#d5d9e2;width:80px}
+#x{position:absolute;right:18px;top:18px;width:44px;height:44px;border-radius:50%;background:#ffffff14;font:700 20px var(--tx);display:none}
+</style>
+<div id="card" role="dialog" aria-label="Detalhes do Conviver">
+  <button id="x" aria-label="Fechar">✕</button>
+  <div class="best">Mais perto de você</div>
+  <div class="top"><span class="pill"></span><span class="loc"></span></div>
+  <h2></h2>
+  <div class="enc"><div><small>ENCONTRO</small><b class="dia"></b><span class="hora"></span></div><div class="ic"></div></div>
+  <p class="rtx"><b></b><span></span></p>
+  <p class="note">Região aproximada. O endereço chega com o convite.</p>
+  <div class="row"><button class="cta" id="ctaCard">Quero conhecer <span>→</span></button><div class="qr" id="qr1"></div><div class="qrt">OU APONTE A CÂMERA</div></div>
+  <div class="alts"></div>
+</div>
+
+<style>
+#form{position:absolute;inset:0;background:#15171c99;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);display:none;align-items:center;justify-content:center}
+#form.show{display:flex;animation:fin .35s ease-out}#form.show #fbox{animation:fbx .45s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes fin{from{opacity:0;-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}}@keyframes fbx{from{opacity:0;transform:translateY(40px) scale(.96);filter:blur(10px)}}
+#fbox{width:1700px;height:820px;background:#3e4452;border-radius:30px;display:grid;grid-template-columns:680px 1fr;gap:50px;padding:56px;position:relative;box-shadow:0 40px 120px #000a}
+#fbox .kick{display:inline-block;background:var(--or);font:800 12px var(--tx);letter-spacing:.16em;padding:5px 12px;border-radius:4px}
+#fbox h2{font:60px/.95 var(--hv);margin:12px 0 12px;text-transform:uppercase}
+#fbox .lead{font:500 16px var(--tx);color:#cfd3dc;margin:10px 0 4px}
+.fgc{display:none;align-items:center;gap:16px;background:#2a2e38;border-radius:16px;padding:14px 18px;margin-bottom:6px;border-left:6px solid var(--c)}
+.fgc.show{display:flex}
+.fgc .pn{width:40px;height:40px;flex:none}
+.fgc b{display:block;font:24px/1.1 var(--hv);text-transform:uppercase}
+.fgc span{font:700 15px var(--tx);color:var(--c)}
+#fbox label{display:block;font:800 12px var(--tx);letter-spacing:.16em;color:var(--mute);margin:14px 0 8px}
+.fld{display:block;width:100%;height:70px;border-radius:14px;background:#2a2e38;border:3px solid transparent;padding:0 22px;font:700 26px var(--tx);color:var(--ink);caret-color:var(--or);outline:0;user-select:text;-webkit-user-select:text}
+.fld::placeholder{color:#69708a}
+.fld.on{border-color:var(--or);box-shadow:0 0 0 6px #ff5a1f26}
+.fld .ph{color:#69708080}
+@keyframes bl{50%{opacity:0}}
+.ck{display:flex;gap:16px;align-items:flex-start;margin-top:16px;background:#2a2e38;border-radius:14px;padding:18px 20px;text-align:left;font:500 15px/1.4 var(--tx);color:#cfd3dc;width:100%}
+.ck i{flex:none;width:30px;height:30px;border-radius:8px;border:3px solid #aeb4c2;display:grid;place-items:center;font-style:normal;font-weight:900}
+.ck.on i{background:var(--or);border-color:var(--or)}
+.ck.on i::after{content:'✓'}
+#send{margin-top:18px;width:100%}
+#send{text-decoration:none;color:#fff}#send.off{opacity:.35;box-shadow:none}
+.okq{display:none;align-items:center;gap:24px;margin-top:30px}#ok.q .okq{display:flex}.okq .qr{width:220px;height:220px;padding:10px}.okq .cta{padding:0 34px;text-decoration:none;color:#fff;font-size:18px;height:58px}
+#okx{margin-top:26px;font:800 16px var(--tx);color:var(--mute);letter-spacing:.1em;text-transform:uppercase;padding:12px 20px}
+#err{color:#ff9b7a;font:700 15px var(--tx);min-height:20px;margin-top:10px}
+#fx{position:absolute;right:26px;top:26px;width:56px;height:56px;border-radius:50%;background:#ffffff14;font:700 24px var(--tx)}
+#kb{align-self:center;display:flex;flex-direction:column;gap:12px}
+#kb .r{display:flex;gap:12px;justify-content:center}
+#kb button{height:82px;flex:1;max-width:84px;border-radius:14px;background:#545b6b;font:800 26px var(--tx);box-shadow:0 4px 0 #2f343f;transition:transform .05s,background .1s}
+#kb button:active{transform:translateY(3px);box-shadow:0 1px 0 #2f343f;background:#69708a}
+#kb .w{max-width:none;font:800 18px var(--tx);letter-spacing:.14em}
+#kb .go{background:var(--or);box-shadow:0 4px 0 #a8380f}
+#kb.num button{max-width:150px;height:96px;font-size:34px}
+#kb .qrrow{display:flex;gap:18px;align-items:center;justify-content:center;margin-top:22px}
+#ok{position:absolute;inset:0;border-radius:30px;background:#3e4452;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#ok.show{display:flex}
+#ok .big{width:140px;height:140px;border-radius:50%;background:var(--or);display:grid;place-items:center;font:70px var(--hv);margin-bottom:30px;animation:pop .5s cubic-bezier(.2,.9,.3,1.4)}
+#ok h2{font-size:72px;margin:0 0 16px}
+#ok p{font:500 22px var(--tx);color:#cfd3dc;max-width:760px;margin:0}
+@keyframes pop{from{transform:scale(0)}}
+#admin{position:absolute;inset:0;background:#15171cee;display:none;align-items:center;justify-content:center}
+#admin.show{display:flex}
+#admin div{width:1100px;max-height:820px;background:#2a2e38;border-radius:24px;padding:40px;display:flex;flex-direction:column;gap:16px}
+#admin textarea{flex:1;min-height:420px;background:#15171c;color:#dfe3ea;border:0;border-radius:12px;padding:18px;font:15px/1.5 ui-monospace,monospace;user-select:text;-webkit-user-select:text}
+#admin .row{display:flex;gap:12px}
+#admin .row button{height:56px;padding:0 26px;border-radius:28px;background:#ffffff14;font:800 16px var(--tx)}
+#admin .row .cta{background:var(--or)}
+/* ===== mapa real (Leaflet) ===== */
+#mapwrap{z-index:0;isolation:isolate}
+#map{background:#1c1f26;cursor:grab}
+.tilewarn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1000;max-width:560px;background:#15171cee;border:2px solid var(--or);border-radius:18px;padding:22px 26px;text-align:center;font:600 17px/1.45 var(--tx);color:#dfe3ea;display:none}
+.tilewarn b{display:block;font:22px var(--hv);text-transform:uppercase;margin-bottom:6px;color:#fff}
+html.m .tilewarn{font-size:13px;padding:14px;max-width:86%}html.m .tilewarn b{font-size:16px}
+#map .leaflet-tile-pane,#map .leaflet-overlay-pane{transition:filter .3s}
+#map.mv .leaflet-tile-pane,#map.mv .leaflet-overlay-pane{filter:blur(3px)}
+.leaflet-container{font-family:var(--tx)}
+.leaflet-control-attribution{background:#15171cb3!important;color:#9aa1b1!important;font-size:11px}
+.leaflet-control-attribution a{color:#cfd3dc!important}
+.merr{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:700 22px/1.4 var(--tx);color:var(--mute)}
+.gcm{--c:#fff}
+.gcm .d,.gcm .h{position:absolute;left:50%;top:50%;border-radius:50%;background:var(--c)}
+.gcm .d{width:18px;height:18px;margin:-9px;border:3px solid #15171c;box-shadow:0 2px 6px #0008;transition:opacity .35s,transform .25s}
+.gcm .h{width:34px;height:34px;margin:-17px;opacity:0;pointer-events:none}
+.gcm.tw .h{animation:tw 4s ease-in-out infinite}
+.gcm.on .h{animation:hp 1.6s ease-out infinite}
+.gcm.on .d{transform:scale(1.25);animation:pp .45s cubic-bezier(.2,.9,.3,1.4) backwards;animation-delay:var(--pd)}
+.gcm.off{pointer-events:none}.gcm.off .d{opacity:.12;box-shadow:none}.gcm.off .h{opacity:0;animation:none}
+.gcm:hover .d{transform:scale(1.35)}
+@keyframes pp{from{transform:scale(0)}}
+.you{overflow:visible}
+.you i{position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;background:var(--or);animation:yp 2.2s ease-out infinite}
+.you b{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;background:var(--or);border:5px solid #fff;box-shadow:0 2px 10px #0009}
+.you span{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);white-space:nowrap;background:var(--or);color:#fff;font:800 12px var(--tx);letter-spacing:.12em;padding:6px 12px;border-radius:14px;box-shadow:0 4px 14px #0007}
+@keyframes yp{0%{transform:scale(.35);opacity:.55}100%{transform:scale(1.3);opacity:0}}
+.gpin svg{overflow:visible;display:block}
+.gpin .pd{animation:drop .7s cubic-bezier(.3,.6,.4,1) both}
+.gpin .sh{animation:shd .7s both;transform-origin:0 0}
+@keyframes drop{0%{transform:translateY(-240px)}60%{transform:translateY(0)}75%{transform:translateY(-20px)}90%{transform:translateY(0)}95%{transform:translateY(-5px)}100%{transform:none}}
+@keyframes shd{0%{opacity:0;transform:scale(.3)}60%,100%{opacity:.45;transform:none}}
+path.rb{stroke-dasharray:100;animation:rdraw .9s cubic-bezier(.3,.7,.3,1) both}
+path.rd{animation:rdash .9s linear infinite}
+@keyframes rdraw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes rdash{to{stroke-dashoffset:-22}}
+.rtip{background:#15171c;color:#fff;border:2px solid var(--or);border-radius:18px;padding:7px 14px;font:800 16px var(--tx);box-shadow:0 6px 20px #000a}
+.rtip::before{display:none}
+html.m .rtip{font-size:13px;padding:5px 10px}
+#sbox{grid-template-rows:minmax(0,1fr)}
+#sbox>div:first-child{display:flex;flex-direction:column;min-height:0}
+#sres{flex:1;min-height:0;max-height:none!important;scrollbar-width:thin;scrollbar-color:#69708a transparent;padding-bottom:6px}
+#sres::-webkit-scrollbar{width:8px}#sres::-webkit-scrollbar-thumb{background:#69708a;border-radius:4px}#sres::-webkit-scrollbar-track{background:transparent}
+html.m #sbox>div:first-child{display:block}
+#card{z-index:5}
+#card .best{display:inline-block;background:#fff;color:#1b1e25;font:800 12px var(--tx);letter-spacing:.14em;text-transform:uppercase;padding:6px 12px;border-radius:14px;margin-bottom:12px}
+#card .alts{margin-top:16px;display:flex;flex-direction:column;gap:6px}
+#card .alts:empty{display:none}
+#card .alts small{font:800 11px var(--tx);letter-spacing:.14em;color:var(--mute)}
+#card .alts button{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 14px;border-radius:12px;background:#2a2e38;text-align:left}
+#card .alts i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--c)}
+#card .alts b{font:800 15px var(--tx);flex:1}
+#card .alts span{font:700 14px var(--tx);color:#cfd3dc;white-space:nowrap}
+.gcm.near .d{transform:scale(1.45);box-shadow:0 0 0 4px #fff,0 0 24px var(--c);opacity:1}
+.gcm.near[data-rank]::after{content:attr(data-rank);position:absolute;left:50%;top:-14px;transform:translateX(30%);width:24px;height:24px;border-radius:50%;background:#fff;color:#1b1e25;font:800 13px/24px var(--tx);text-align:center;box-shadow:0 2px 8px #0008}
+.gcm.near[data-rank="1"]::after{background:var(--or);color:#fff}
+.tabs{display:flex;gap:8px;margin:-4px 0 16px}
+.tabs button{height:46px;padding:0 20px;border-radius:23px;background:#2a2e38;color:#cfd3dc;font:800 15px var(--tx)}
+.tabs button.on{background:#fff;color:#1b1e25}
+.none small{display:block;margin-top:8px;font-size:15px;color:#8a91a1}
+.priv{font:600 13px var(--tx);color:#8a91a1;margin:8px 4px}
+html.m .tabs button{height:40px;padding:0 14px;font-size:13px}
+html.m #card{max-height:78vh;overflow:auto}
+html.m #card .alts b{font-size:13px}html.m #card .alts span{font-size:12px}
+#card .rtx{margin:16px 0 0;display:flex;flex-direction:column;gap:2px}
+#card .rtx b{font:800 20px var(--tx);color:var(--c)}
+#card .rtx span{font:600 15px var(--tx);color:#cfd3dc}
+#card .top{padding-right:52px}
+#x{display:grid!important;place-items:center;z-index:2}
+html.m #card{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;border-radius:24px 24px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));transform:translateY(40px);background:#3e4452f2;z-index:8}
+html.m #card.show{transform:none}
+html.m #card .top{flex-wrap:wrap;gap:8px 12px;justify-content:flex-start}html.m #card .loc{font-size:11px}
+html.m #card h2{font-size:30px;margin:14px 0}
+html.m #card .enc{padding:14px 16px}html.m #card .enc b{font-size:24px}html.m #card .enc .ic{width:48px;height:48px;font-size:16px}
+html.m #card .rtx b{font-size:17px}html.m #card .rtx span{font-size:13px}
+html.m #card .note{font-size:13px;margin:10px 0 14px}
+html.m #card .qr,html.m #card .qrt{display:none}
+html.m #card .cta{height:56px;font-size:16px}
+html.m #x{right:12px;top:12px}
+/* ===== celular / tela em pé ===== */
+html.m,html.m body{height:auto;overflow:auto}
+html.m #stage{position:relative;left:0;top:0;width:100%;height:auto;min-height:100vh;transform:none!important;display:flex;flex-direction:column;padding:18px 16px 28px;overflow:visible}
+html.m #side{position:static;width:auto;display:flex;flex-direction:column}
+html.m #logo{order:1;gap:10px}html.m #logo b{font-size:30px}html.m #logo span{font-size:13px;padding:4px 10px}
+html.m #tag{position:static;width:auto;margin-left:auto;font-size:10px}
+html.m h1{order:2;font-size:clamp(34px,11vw,60px);margin:20px 0 14px}
+html.m #stats{order:3;gap:26px;margin-bottom:14px}html.m #stats b{font-size:32px}html.m #stats small{font-size:10px}
+html.m #mapwrap{order:4;position:relative;inset:auto;margin:0 -16px 14px;aspect-ratio:1160/860;background:#262a33}
+html.m #shade,html.m #hint{display:none}
+html.m #badge{left:12px;bottom:10px;gap:10px}html.m #badge .bi{width:44px;height:44px;font-size:15px}html.m #badge b{font-size:24px}html.m #badge small{font-size:9px}html.m #badge p{font-size:11px}
+html.m #zoom{right:10px;top:10px;bottom:auto;gap:6px}html.m #zoom button{height:44px;min-width:44px;padding:0 12px;font-size:20px}html.m #zoom #all{font-size:12px}
+html.m #cats{order:5;flex:none}html.m .cat{height:48px;gap:10px;padding:0 12px}html.m .cat .ic{width:26px;font-size:14px}html.m .cat .nm{font-size:15px}html.m .cat .sub{font-size:9px}html.m .cat .n{font-size:14px;width:30px}
+html.m #ctaMain{order:6;height:58px;font-size:16px;margin-top:14px}
+html.m .lbl{font-size:24px}html.m .city{font-size:84px}html.m .sea{font-size:38px}
+html.m #form{position:fixed;align-items:stretch;justify-content:stretch;z-index:9}
+html.m #fbox{width:100%;height:100%;grid-template-columns:minmax(0,1fr);border-radius:0;padding:22px 18px 30px;overflow:auto;gap:0;display:block}
+html.m #kb{display:none}html.m #fbox h2{font-size:42px}html.m .fld{height:58px;font-size:18px}html.m .fgc b{font-size:18px}html.m .fgc span{font-size:13px}
+html.m #fbox .cta{height:58px;font-size:16px}html.m #fx{top:14px;right:14px;width:44px;height:44px}
+html.m #ok{position:fixed;border-radius:0;padding:24px}html.m #ok .big{width:96px;height:96px;font-size:48px}html.m #ok h2{font-size:42px}html.m #ok p{font-size:17px}
+html.m #admin{position:fixed}html.m #admin div{width:100%;max-height:100%;border-radius:0;padding:20px}
+</style>
+<div id="form">
+  <div id="fbox">
+    <div>
+      <span class="kick" id="fk">Conviver</span>
+      <h2>Deixe seu<br>contato</h2>
+      <div class="fgc" id="fgc"><svg class="pn" viewBox="0 0 40 52"><path d="M20 2C10 2 3 9.5 3 19c0 12 17 31 17 31s17-19 17-31C37 9.5 30 2 20 2z" fill="currentColor"/><circle cx="20" cy="19" r="7" fill="#2a2e38"/></svg><div><b></b><span></span></div></div>
+      <p class="lead" id="fl">O líder entra em contato com você pelo WhatsApp para te apresentar o Conviver.</p>
+      <label>SEU NOME</label>
+      <input class="fld" id="fName" data-f="name" autocomplete="name" autocapitalize="words" maxlength="40" placeholder="Toque para digitar">
+      <label>WHATSAPP COM DDD</label>
+      <input class="fld" id="fTel" data-f="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(19) 9____-____">
+      <button class="ck" id="ck"><i></i><span>Autorizo que a igreja use meu nome e WhatsApp para que o líder do Conviver entre em contato comigo sobre os Conviveres. Posso pedir para apagar meus dados quando quiser.</span></button>
+      <a class="cta off" id="send" target="_blank" rel="noopener" href="#">Enviar pelo WhatsApp <span>→</span></a>
+      <div id="err"></div>
+    </div>
+    <div id="kb"></div>
+    <button id="fx" aria-label="Fechar">✕</button>
+    <div id="ok"><div class="big">✓</div><h2 class="hv" id="okh">Tudo certo!</h2><p id="okp"></p><div class="okq"><div class="qr" id="qr3"></div><a class="cta" id="okl" target="_blank" rel="noopener" href="#">Abrir WhatsApp aqui <span>→</span></a></div><button id="okx">Voltar ao mapa</button></div>
+  </div>
+</div>
+
+<style>
+#search{position:absolute;inset:0;background:#15171c99;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);display:none;align-items:center;justify-content:center}
+#search.show{display:flex;animation:fin .3s ease-out}
+#sbox{width:1700px;height:860px;background:#3e4452;border-radius:30px;padding:48px 56px;display:grid;grid-template-columns:minmax(0,1fr) 900px;gap:50px;position:relative;box-shadow:0 40px 120px #000a}
+#sbox .ttl{font:48px/1 var(--hv);text-transform:uppercase;margin:0 0 20px}
+#sq{display:block;width:100%;height:76px;border-radius:16px;background:#2a2e38;border:3px solid var(--or);padding:0 24px;font:700 28px var(--tx);color:var(--ink);caret-color:var(--or);outline:0;user-select:text;-webkit-user-select:text}
+#sq::placeholder{color:#69708a}
+.orow{display:flex;align-items:center;gap:12px;margin:-6px 0 16px;font:600 17px var(--tx);color:var(--mute)}
+#ob{display:flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:22px;background:#ff5a1f22;border:2px solid var(--or);color:#fff;font:800 15px var(--tx)}
+#ob::after{content:'▾';color:var(--or)}
+.sr.o i{background:var(--or)}.sr.sel{outline:3px solid var(--or)}
+#sres{margin-top:18px;overflow:auto;max-height:620px;display:flex;flex-direction:column;gap:8px;padding-right:6px}
+.sr{display:flex;align-items:center;gap:16px;min-height:64px;padding:10px 18px;border-radius:14px;background:#2a2e38;text-align:left;width:100%}
+.sr:active{background:#353a46}
+.sr i{flex:none;width:16px;height:16px;border-radius:50%;background:var(--c)}
+.sr .pn{flex:none;width:28px;height:36px;color:var(--or)}
+.sr b{display:block;font:21px/1.15 var(--hv);text-transform:uppercase}
+.sr span{font:600 15px var(--tx);color:var(--mute)}
+.sr em{margin-left:auto;font:800 14px var(--tx);color:var(--mute);font-style:normal;white-space:nowrap}
+.sh{font:800 12px var(--tx);letter-spacing:.16em;color:var(--mute);margin:12px 0 2px;text-transform:uppercase}
+.none{color:var(--mute);font:600 18px var(--tx);padding:20px 4px}
+#skb{align-self:center;display:flex;flex-direction:column;gap:12px}
+#skb .r{display:flex;gap:12px;justify-content:center}
+#skb button{height:82px;flex:1;max-width:84px;border-radius:14px;background:#545b6b;font:800 26px var(--tx);box-shadow:0 4px 0 #2f343f}
+#skb button:active{transform:translateY(3px);box-shadow:0 1px 0 #2f343f;background:#69708a}
+#skb .w{max-width:none;font:800 18px var(--tx);letter-spacing:.14em}
+#sx{position:absolute;right:26px;top:26px;width:56px;height:56px;border-radius:50%;background:#ffffff14;font:700 24px var(--tx)}
+html.m #sbtn{order:3;height:52px;font-size:16px;margin:0 0 12px}
+html.m #search{position:fixed;z-index:9;align-items:stretch}
+html.m #sbox{width:100%;height:100%;border-radius:0;display:block;padding:20px 16px;overflow:auto}
+html.m #sbox .ttl{font-size:32px;margin-right:56px}html.m #sq{height:58px;font-size:18px}html.m #sres{max-height:none}
+html.m #skb{display:none}html.m #sx{top:14px;right:14px;width:44px;height:44px}
+html.m .orow{font-size:14px;flex-wrap:wrap}html.m #ob{height:40px;font-size:14px}html.m .sr b{font-size:16px}html.m .sr span{font-size:13px}html.m .sr em{display:none}
+</style>
+<div id="search" role="dialog" aria-label="Buscar">
+  <div id="sbox">
+    <div><h2 class="ttl">Encontre seu Conviver</h2>
+      <div class="tabs"><button data-m="busca" class="on">Buscar Conviver</button><button data-m="end">Mais perto do meu endereço</button></div>
+      <div class="orow">Mais perto de <button id="ob"></button></div>
+      <input id="sq" placeholder="Bairro, tipo de Conviver ou nome do líder" autocomplete="off" autocapitalize="words">
+      <div id="sres"></div></div>
+    <div id="skb"></div>
+    <button id="sx" aria-label="Fechar busca">✕</button>
+  </div>
+</div>
+
+<div id="admin"><div>
+  <h2 class="hv" style="margin:0;font-size:40px">Contatos recebidos</h2>
+  <p style="margin:0;color:var(--mute)">Ficam salvos só neste navegador. Copie e cole numa planilha (separado por ponto e vírgula).</p>
+  <textarea id="csv" readonly></textarea>
+  <div class="row"><button class="cta" id="cp">Copiar tudo</button><button id="clr">Apagar todos</button><button id="ax">Fechar</button><span id="cpm" style="align-self:center;color:var(--mute)"></span></div>
+</div></div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+/* ============ CONFIGURAÇÃO — edite aqui ============ */
+const CFG={
+  igreja:'Igreja Exemplo',
+  tag:'NOVOS COMEÇOS<br>NOVA ODESSA · SP',
+  ddd:'19',
+  /* contato geral (botão "Quero participar de um Conviver", sem Conviver escolhido) */
+  contato:{nome:'equipe de Conviveres',whats:'5519900000000'},
+  /* ponto de partida padrão das distâncias (onde o totem fica). Sem lat/lng, usa o bairro Centro. */
+  origem:{nome:'Igreja',lat:null,lng:null},
+  /* mapa: OpenFreeMap (dados do OpenStreetMap). Grátis, sem chave e sem cadastro. */
+  mapa:{estilo:'https://tiles.openfreemap.org/styles/dark',   // outros: .../styles/positron (claro), .../styles/liberty (colorido)
+        attr:'<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+        rotas:'https://router.project-osrm.org',     // serviço de rotas grátis (OSRM)
+        geocoder:'https://photon.komoot.io/api/'},   // busca de endereço grátis (Photon / OpenStreetMap)
+  idleSeg:90,                 // volta ao início depois de X segundos sem toque
+  cats:[
+    {id:'misto',ic:'CV',nm:'Para todos',sub:'Conviver Misto',badge:'Conviver Misto',kick:'Para todos',c:'#eef0f4',n:14,dia:'Toda terça',h:'às 20h'},
+    {id:'casais',ic:'CV',nm:'Casais',sub:'Conviver Casais',badge:'Conviver Casais',kick:'Casais',c:'#ff6a2b',n:12,dia:'Todo sábado',h:'às 19h30'},
+    {id:'pink',ic:'♀',nm:'Filhas',sub:'Mulheres',badge:'Conviver Filhas',kick:'Filhas · Mulheres',c:'#ff3fb4',n:8,dia:'Toda quarta',h:'às 19h30'},
+    {id:'max',ic:'▲',nm:'Homens',sub:'Conviver Homens',badge:'Conviver Homens',kick:'Homens',c:'#8b6cff',n:3,dia:'Toda segunda',h:'às 20h'},
+    {id:'next',ic:'IM',nm:'Impulse',sub:'Jovens',badge:'Conviver Impulse',kick:'Impulse · Jovens',c:'#b8f23a',n:9,dia:'Toda quinta',h:'às 20h'},
+    {id:'n27',ic:'27',nm:'Impulse 27+',sub:'A partir de 27',badge:'Conviver Impulse 27+',kick:'Impulse 27+',c:'#2fd0f0',n:4,dia:'Toda sexta',h:'às 20h'},
+    {id:'teen',ic:'GA',nm:'Guest Adolescente',sub:'',badge:'Conviver Guest Adolescente',kick:'Guest Adolescente',c:'#ffd23f',n:6,dia:'Todo sábado',h:'às 16h'}
+  ],
+  /* Bairros: as posições no mapa são ilustrativas (sorteadas dentro da cidade).
+     Para posição real, troque o nome por {n:'Centro',lat:-22.779,lng:-47.296} */
+  bairros:['Centro','Jardim Santa Rosa','Jardim Bela Vista','Jardim São Jorge','Jardim Alvorada','Jardim Marajoara','Parque Fabrício','Jardim Europa','Jardim Flórida','Vila Azenha','Jardim Capuava','Jardim Monte das Oliveiras','Jardim Éden','Jardim Santa Luiza','Residencial Triunfo','Jardim dos Lagos','Jardim Fadel','Parque Residencial Klavin','Jardim São Manoel','Jardim Maria Helena','Vila Bertini','Jardim Planalto'],
+  /* Conviveres reais (opcional). Se ficar vazio, o mapa mostra exemplos.
+     Formato: {cat:'next',bairro:'Jardim Europa',lider:'João',whats:'5519999999999',lat:-22.78,lng:-47.30}
+     IMPORTANTE: em lat/lng use um ponto PERTO da casa (uma esquina, uma praça), não a casa em si:
+     a rota leva até esse ponto e o endereço exato chega pelo líder.
+     whats = número do líder com 55 + DDD, só dígitos. lat/lng opcionais. */
+  gcs:[]
+};
+/* =================================================== */
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const gauss=()=>{let u=0;for(let i=0;i<6;i++)u+=rnd();return u/3-1};
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* --- palco 1920x1080 escalado para a tela (totem) / coluna (celular) --- */
+const stage=$('#stage');
+['#badge','#hint','#zoom'].forEach(q=>$('#mapwrap').append($(q)));
+let M=null,ready=false,map=null,active='';
+function fit(){const m=innerWidth<900||innerHeight>innerWidth*1.05;
+  if(m!==M){M=m;document.documentElement.classList.toggle('m',m);
+    const mw=$('#mapwrap');if(m)$('#side').insertBefore(mw,$('#cats'));else stage.insertBefore(mw,$('#side'));
+    if(ready){map.invalidateSize();filter(active)}}
+  stage.style.transform=m?'':`scale(${Math.min(innerWidth/1920,innerHeight/1080)}) translate(-50%,-50%)`;
+  if(map)map.invalidateSize()}
+addEventListener('resize',fit);fit();
+$('#tag').innerHTML=CFG.tag;
+
+/* --- contorno de Nova Odessa (IBGE, simplificado) --- */
+const NO=[[-22.75796,-47.21258],[-22.7612,-47.21622],[-22.77712,-47.21411],[-22.78751,-47.21731],[-22.79462,-47.2108],[-22.79506,-47.21062],[-22.79702,-47.22233],[-22.79217,-47.22545],[-22.78934,-47.22857],[-22.79083,-47.23195],[-22.79534,-47.2351],[-22.79673,-47.24416],[-22.79418,-47.25283],[-22.79705,-47.2641],[-22.78907,-47.27711],[-22.79145,-47.28558],[-22.79516,-47.28527],[-22.80169,-47.28346],[-22.8146,-47.2954],[-22.8215,-47.30409],[-22.83137,-47.32894],[-22.81933,-47.32985],[-22.81556,-47.33341],[-22.81876,-47.33926],[-22.81715,-47.35795],[-22.78455,-47.35074],[-22.78274,-47.34207],[-22.76308,-47.31947],[-22.7532,-47.28711],[-22.76729,-47.27295],[-22.76544,-47.26089],[-22.76324,-47.2558],[-22.75752,-47.25348],[-22.76034,-47.25051],[-22.75686,-47.24132],[-22.74791,-47.23127],[-22.73294,-47.22842],[-22.73242,-47.22816],[-22.73183,-47.22149],[-22.74061,-47.21158],[-22.7425,-47.21034]];
+const inPoly=(la,ln)=>{let c=false;for(let i=0,j=NO.length-1;i<NO.length;j=i++){const yi=NO[i][0],xi=NO[i][1],yj=NO[j][0],xj=NO[j][1];if((yi>la)!==(yj>la)&&ln<(xj-xi)*(la-yi)/(yj-yi)+xi)c=!c}return c};
+const LA=NO.map(p=>p[0]),LN=NO.map(p=>p[1]),BB=[Math.min(...LA),Math.max(...LA),Math.min(...LN),Math.max(...LN)];
+const inside=()=>{let la,ln,n=0;do{la=BB[0]+rnd()*(BB[1]-BB[0]);ln=BB[2]+rnd()*(BB[3]-BB[2]);n++}while(!inPoly(la,ln)&&n<500);return[la,ln]};
+
+/* --- bairros e Conviveres --- */
+const GCS=[],bUsed=new Set(),BX={};
+CFG.bairros.forEach(b=>{const o=typeof b==='string'?{n:b}:b;BX[o.n]=o.lat!=null?[o.lat,o.lng]:inside()});
+const near=b=>{const c=BX[b]||inside();let la,ln,n=0;do{la=c[0]+gauss()*.0035;ln=c[1]+gauss()*.0035;n++}while(!inPoly(la,ln)&&n<40);return n<40?[la,ln]:c};
+const names=Object.keys(BX);
+const LIDERES=['João','Marcos','Ana','Paula','Pedro','Lucas','Carla','Rafael','Juliana','Tiago','Bruna','Felipe','Débora','André']; /* só para os exemplos */
+if(CFG.gcs.length)CFG.gcs.forEach(g=>{const cat=CFG.cats.find(c=>c.id===g.cat);if(!cat)return;const[la,ln]=g.lat!=null?[g.lat,g.lng]:near(g.bairro);bUsed.add(g.bairro);GCS.push({cat,lat:la,lng:ln,b:g.bairro,cid:'Nova Odessa',lider:g.lider||CFG.contato.nome,whats:String(g.whats||CFG.contato.whats).replace(/\D/g,'')})});
+else CFG.cats.forEach(cat=>{for(let k=0;k<cat.n;k++){const b=names[Math.floor(rnd()*names.length)];const[la,ln]=near(b);bUsed.add(b);GCS.push({cat,lat:la,lng:ln,b,cid:'Nova Odessa',lider:LIDERES[Math.floor(rnd()*LIDERES.length)],whats:CFG.contato.whats})}});
+CFG.cats.forEach(c=>c.n=GCS.filter(g=>g.cat===c).length);
+
+/* --- distâncias --- */
+const hav=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742*Math.asin(Math.sqrt(x))};
+const O0=CFG.origem&&CFG.origem.lat!=null?[CFG.origem.lat,CFG.origem.lng]:(BX['Centro']||inside());
+const ORIG_IGREJA={n:(CFG.origem&&CFG.origem.nome)||'Igreja',lat:O0[0],lng:O0[1],igreja:true};
+let orig=ORIG_IGREJA;
+const distXY=(la,ln)=>hav(orig.lat,orig.lng,la,ln);
+const dist=g=>distXY(g.lat,g.lng);
+const fmtKm=k=>k<.95?`${Math.max(100,Math.round(k*10)*100)} m`:`${k.toFixed(1).replace('.',',')} km`;
+/* estimativa (sem rota): linha reta x1,3; a pé até 1,2 km, senão carro a ~25 km/h */
+const eta=k=>{const r=k*1.3;return r<1.2?`~${Math.max(2,Math.round(r/5*60))} min a pé`:`~${Math.max(3,Math.round(r/25*60))} min de carro`};
+const shortB=n=>n.replace(/^(Jardim|Parque Residencial|Parque|Residencial|Vila) /,'');
+
+/* --- mapa (Leaflet + OpenStreetMap) --- */
+if(!window.L){$('#map').innerHTML='<div class="merr">Não deu para carregar o mapa.<br>Confira a internet e recarregue a página.</div>';throw new Error('Leaflet não carregou')}
+map=L.map('map',{zoomControl:false,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:90});
+map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+/* fundo do mapa: OpenFreeMap (vetorial, sem chave) */
+{const w=document.createElement('div');w.className='tilewarn';
+  w.innerHTML='<b>O mapa não carregou</b>Confira a internet do aparelho e recarregue a página.';$('#map').append(w);
+  let ok=false;const fail=()=>{if(!ok)w.style.display='block'};
+  const mgl=L.maplibreGL||(window.MaplibreGLLeaflet&&window.MaplibreGLLeaflet.maplibreGL);
+  if(mgl&&window.maplibregl){
+    const base=mgl({style:CFG.mapa.estilo,attributionControl:{customAttribution:CFG.mapa.attr},interactive:false}).addTo(map);
+    map.whenReady(()=>{const gl=base.getMaplibreMap();if(!gl)return;
+      gl.on('load',()=>{ok=true;w.style.display='none'});
+      let errs=0;gl.on('error',()=>{if(++errs>3)fail()})});setTimeout(fail,15000)}
+  else fail()}
+L.polygon([[[-89,-179],[-89,179],[89,179],[89,-179]],NO],{stroke:false,fillColor:'#101217',fillOpacity:.6,interactive:false}).addTo(map);
+L.polygon(NO,{color:'#ff5a1f',weight:3,opacity:.85,fill:false,interactive:false}).addTo(map);
+const CITY=L.latLngBounds(NO);
+const pad=c=>M?{paddingTopLeft:[16,64],paddingBottomRight:[16,c?60:30]}:{paddingTopLeft:[700,90],paddingBottomRight:[c?800:90,210]};
+const home=()=>map.flyToBounds(CITY,{...pad(),duration:RM?0:.8});
+map.fitBounds(CITY,pad());
+requestAnimationFrame(()=>{map.invalidateSize();map.fitBounds(CITY,pad())});
+addEventListener('load',()=>{map.invalidateSize();if(!active&&!cur)map.fitBounds(CITY,pad())});
+/* desfoque enquanto o mapa anda */
+const mapEl=$('#map');let moving=false,pt=0;
+map.on('movestart zoomstart',()=>{moving=true;mapEl.classList.add('mv')});
+map.on('moveend zoomend',()=>{moving=false;if(!pt)mapEl.classList.remove('mv')});
+function blurPulse(){if(RM)return;mapEl.classList.add('mv');clearTimeout(pt);pt=setTimeout(()=>{pt=0;if(!moving)mapEl.classList.remove('mv')},420)}
+$('#zi').onclick=()=>map.zoomIn(.75);
+$('#zo').onclick=()=>map.zoomOut(.75);
+$('#all').onclick=()=>{closeCard();home()};
+
+/* bolinhas */
+GCS.forEach((g,i)=>{g.m=L.marker([g.lat,g.lng],{keyboard:false,riseOnHover:true,icon:L.divIcon({className:'gcm tw',html:'<i class="h"></i><b class="d"></b>',iconSize:[34,34]})}).addTo(map);
+  g.e=g.m.getElement();g.e.style.setProperty('--c',g.cat.c);g.e.querySelector('.h').style.animationDelay=(rnd()*4).toFixed(2)+'s';
+  g.m.on('click',()=>openCard(i))});
+/* você está aqui */
+const you=L.marker([orig.lat,orig.lng],{interactive:false,keyboard:false,zIndexOffset:600,icon:L.divIcon({className:'you',html:'<i></i><b></b><span></span>',iconSize:[0,0]})}).addTo(map);
+function setOrig(o){orig=o;you.setLatLng([o.lat,o.lng]);
+  you.getElement().querySelector('span').textContent=o.igreja?(M?o.n.toUpperCase():'VOCÊ ESTÁ AQUI'):(o.gps||o.end)?'VOCÊ':`VOCÊ · ${shortB(o.n).toUpperCase()}`}
+setOrig(orig);
+
+/* --- painel lateral --- */
+const total=GCS.length;
+const stats=[[total,'Conviveres'],[bUsed.size,'Bairros'],[CFG.cats.length,'Tipos de Conviver']];
+$('#stats').innerHTML=stats.map(s=>`<div><b data-v="${s[0]}">0</b><small>${s[1].toUpperCase()}</small></div>`).join('');
+document.querySelectorAll('#stats b').forEach(b=>{const v=+b.dataset.v,t0=performance.now();const f=n=>{const p=Math.min(1,(n-t0)/1400);b.textContent=Math.round(v*(1-(1-p)**3));if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)});
+const catsHTML=[`<button class="cat all on" data-c=""><span class="ic">CV</span><span class="nm">Todos os Conviveres</span><span class="sub">no mapa</span><i style="background:var(--or)"></i><span class="n">${total}</span></button>`]
+  .concat(CFG.cats.map(c=>`<button class="cat" data-c="${c.id}"><span class="ic">${esc(c.ic)}</span><span class="nm">${esc(c.nm)}</span><span class="sub">${esc(c.sub)}</span><i style="background:${c.c}"></i><span class="n">${c.n}</span></button>`));
+$('#cats').innerHTML=catsHTML.join('');
+function filter(id){if(id!==active)blurPulse();active=id;closeCard();
+  const isB=id.startsWith('b:'),bn=id.slice(2);
+  document.querySelectorAll('.cat').forEach(b=>b.classList.toggle('on',b.dataset.c===id));
+  GCS.forEach((g,i)=>{const on=!id||(isB?g.b===bn:g.cat.id===id),e=g.e;
+    e.classList.toggle('off',!on);e.classList.toggle('tw',!id);e.classList.remove('on');
+    if(id&&on){e.style.setProperty('--pd',(i%40*12)+'ms');e.querySelector('.h').style.animationDelay=(rnd()*1.6).toFixed(2)+'s';void e.offsetWidth;e.classList.add('on')}
+    g.m.setZIndexOffset(id&&on?300:0)});
+  const bd=$('#badge');
+  if(!id){bd.classList.remove('show');home();return}
+  if(isB){const list=GCS.filter(g=>g.b===bn);bd.style.setProperty('--c','#ff5a1f');
+    bd.querySelector('.bi').style.background='#ff5a1f';bd.querySelector('.bi').textContent='CV';
+    bd.querySelector('small').textContent='Bairro';bd.querySelector('b').textContent=shortB(bn);
+    bd.querySelector('p').textContent=list.length?`${list.length} Conviver${list.length>1?'es':''} aqui · toque num ponto`:'Ainda sem Conviver aqui. Toque em "Quero participar"';
+    bd.classList.remove('show');void bd.offsetWidth;bd.classList.add('show');
+    if(list.length)map.flyToBounds(L.latLngBounds(list.map(g=>[g.lat,g.lng])),{...pad(),maxZoom:16,duration:RM?0:.9});
+    else if(BX[bn])map.flyTo(BX[bn],15,{duration:RM?0:.9});return}
+  home();
+  const c=CFG.cats.find(x=>x.id===id);bd.style.setProperty('--c',c.c);
+  bd.querySelector('.bi').style.background=c.c;bd.querySelector('.bi').textContent=c.ic;
+  bd.querySelector('small').textContent=c.kick;bd.querySelector('b').textContent=c.badge;
+  bd.querySelector('p').textContent=`${c.n} Conviveres esperando por você`;
+  bd.classList.remove('show');void bd.offsetWidth;bd.classList.add('show');
+}
+$('#cats').onclick=e=>{const b=e.target.closest('.cat');if(b)filter(b.dataset.c)};
+
+/* --- QR --- */
+function qr(box,text){box.innerHTML='';if(typeof qrcode!=='function'){box.style.display='none';return}
+  const q=qrcode(0,'M');q.addData(text);q.make();box.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}
+
+/* --- rota pelas ruas (OSRM). Sem internet/serviço: linha reta com estimativa --- */
+let rLayer=null,rCtl=null;
+function clearRoute(){if(rCtl)rCtl.abort();rCtl=null;if(rLayer){rLayer.remove();rLayer=null}}
+async function drawRoute(g){clearRoute();const a=[orig.lat,orig.lng],b=[g.lat,g.lng];
+  const ctl=rCtl=new AbortController(),tm=setTimeout(()=>ctl.abort(),6000);
+  let pts=null,km=dist(g),sec=0;
+  try{const r=await fetch(`${CFG.mapa.rotas}/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`,{signal:ctl.signal});
+    const j=await r.json();const rt=j.routes&&j.routes[0];if(rt){pts=rt.geometry.coordinates.map(c=>[c[1],c[0]]);km=rt.distance/1000;sec=rt.duration}}catch(e){}
+  clearTimeout(tm);if(cur!==g||rCtl!==ctl)return;
+  const real=!!pts;if(!pts)pts=[a,b];
+  const txt=real?`${fmtKm(km)} · ${km<1.2?`${Math.max(2,Math.round(km/5*60))} min a pé`:`${Math.max(2,Math.round(sec/60))} min de carro`}`:`${fmtKm(km)} em linha reta · ${eta(km)}`;
+  g.rtxt=txt;if(cur===g)card.querySelector('.rtx b').textContent=txt;
+  const under=L.polyline(pts,{className:'rb',color:'#ff5a1f',weight:13,opacity:.28,interactive:false,lineCap:'round',lineJoin:'round'});
+  const dash=L.polyline(pts,{className:'rd',color:'#ff5a1f',weight:5,interactive:false,dashArray:'12 10',lineCap:'round'});
+  rLayer=L.layerGroup([under,dash]).addTo(map);
+  under.getElement().setAttribute('pathLength',100);
+  L.tooltip({permanent:true,direction:'top',className:'rtip',offset:[0,-6]}).setLatLng(pts.length===2?[(a[0]+b[0])/2,(a[1]+b[1])/2]:pts[Math.floor(pts.length/2)]).setContent(esc(txt)).addTo(rLayer);
+  map.flyToBounds(L.latLngBounds(pts).extend(a).extend(b),{...pad(true),maxZoom:16,duration:RM?0:.9})}
+
+/* --- card do Conviver (pin + rota, depois o formulário) --- */
+let cur=null,pinM=null;const card=$('#card');
+const PINSVG=c=>`<svg viewBox="-30 -80 60 86" width="60" height="86"><ellipse class="sh" cx="0" cy="0" rx="13" ry="4.5" fill="#000"/><g class="pd"><path d="M0 0C0 0-26-28-26-46C-26-61-14-72 0-72S26-61 26-46C26-28 0 0 0 0Z" fill="${c}" stroke="#1b1e25" stroke-width="3"/><circle cx="0" cy="-46" r="10" fill="#1b1e25"/></g></svg>`;
+function openCard(i){const g=GCS[i];cur=g;const c=g.cat;
+  card.style.setProperty('--c',c.c);
+  card.querySelector('.pill').textContent=c.kick;
+  card.querySelector('.loc').textContent=`${g.b} · ${g.cid}`;
+  card.querySelector('h2').textContent=`${c.badge} ${g.b}`;
+  card.querySelector('.dia').textContent=c.dia;card.querySelector('.hora').textContent=c.h;
+  card.querySelector('.enc .ic').textContent=c.ic;
+  qr($('#qr1'),waLink(g,''));$('#hint').style.opacity=0;
+  if(pinM)pinM.remove();
+  pinM=L.marker([g.lat,g.lng],{interactive:false,keyboard:false,zIndexOffset:1000,icon:L.divIcon({className:'gpin',html:PINSVG(c.c),iconSize:[60,86],iconAnchor:[30,80]})}).addTo(map);
+  map.flyToBounds(L.latLngBounds([[g.lat,g.lng],[orig.lat,orig.lng]]),{...pad(true),maxZoom:16,duration:RM?0:.8});
+  const nn=NEAR.find(n=>n.g===g);card.querySelector('.rtx b').textContent=g.rtxt||(nn&&nn.txt)||'Calculando a rota…';
+  card.querySelector('.rtx span').textContent=`saindo ${orig.igreja?'da '+orig.n.toLowerCase():orig.gps?'de onde você está':orig.end?'do seu endereço':'de '+orig.n} · líder: ${g.lider}`;
+  if(M)$('#mapwrap').scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});
+  $('#ctaCard').firstChild.textContent=`Falar com ${g.lider} `;
+  const rk=NEAR.findIndex(n=>n.g===g);card.querySelector('.best').style.display=rk===0?'':'none';
+  const al=card.querySelector('.alts'),others=NEAR.filter(n=>n.g!==g);
+  al.innerHTML=rk<0||!others.length?'':`<small>${rk===0?'OUTROS PERTO DE VOCÊ':'O MAIS PERTO E OUTROS'}</small>`+others.map(n=>`<button data-i="${GCS.indexOf(n.g)}" style="--c:${n.g.cat.c}"><i></i><b>${esc(n.g.cat.badge+' '+n.g.b)}</b><span>${esc(n.txt)}</span></button>`).join('');
+  drawRoute(g);
+  /* resumo aparece depois que o pin cai; o formulário só abre no botão */
+  card.classList.remove('show');clearTimeout(openCard.t);openCard.t=setTimeout(()=>{void card.offsetWidth;card.classList.add('show')},RM?0:650)}
+function closeCard(){clearRoute();clearAlts();if(pinM){pinM.remove();pinM=null}card.classList.remove('show');clearTimeout(openCard.t);cur=null;$('#hint').style.opacity=1}
+
+
+/* --- endereço/CEP → Conviver mais perto pelas ruas --- */
+let NEAR=[],altLayer=null;
+function clearAlts(){if(altLayer){altLayer.remove();altLayer=null}GCS.forEach(g=>{g.e.classList.remove('near');delete g.e.dataset.rank});NEAR=[]}
+const fmtMin=s=>`${Math.max(2,Math.round(s/60))} min`;
+const legTxt=(km,sec)=>`${fmtKm(km)} · ${km<1.2?`${Math.max(2,Math.round(km/5*60))} min a pé`:`${fmtMin(sec)} de carro`}`;
+async function findNearest(){
+  if(active.startsWith('b:'))filter('');closeCard();
+  const pool=GCS.filter(g=>!active||g.cat.id===active);if(!pool.length)return;
+  const cand=pool.map(g=>[g,dist(g)]).sort((a,b)=>a[1]-b[1]).slice(0,10).map(x=>x[0]);
+  let ranked=cand.map(g=>({g,km:dist(g),sec:null}));
+  try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),7000);
+    const pts=[orig].concat(cand).map(p=>`${p.lng},${p.lat}`).join(';');
+    const j=await (await fetch(`${CFG.mapa.rotas}/table/v1/driving/${pts}?sources=0&annotations=duration,distance`,{signal:ctl.signal})).json();clearTimeout(tm);
+    if(j.durations){ranked=cand.map((g,k)=>({g,sec:j.durations[0][k+1],km:j.distances?j.distances[0][k+1]/1000:dist(g)})).filter(x=>x.sec!=null).sort((a,b)=>a.sec-b.sec)}}catch(e){}
+  NEAR=ranked.slice(0,3).map(n=>({...n,txt:n.sec!=null?legTxt(n.km,n.sec):`${fmtKm(n.km)} em linha reta`}));
+  altLayer=L.layerGroup().addTo(map);
+  NEAR.forEach((n,k)=>{n.g.e.classList.add('near');n.g.e.dataset.rank=k+1;n.g.m.setZIndexOffset(400-k)});
+  /* rotas mais claras até o 2º e o 3º */
+  NEAR.slice(1).forEach(async n=>{try{const j=await (await fetch(`${CFG.mapa.rotas}/route/v1/driving/${orig.lng},${orig.lat};${n.g.lng},${n.g.lat}?overview=full&geometries=geojson`)).json();
+      const rt=j.routes&&j.routes[0];if(!rt||!altLayer)return;
+      L.polyline(rt.geometry.coordinates.map(c=>[c[1],c[0]]),{className:'ra',color:'#cfd3dc',weight:4,opacity:.6,dashArray:'2 9',lineCap:'round',interactive:false}).addTo(altLayer)}catch(e){}});
+  openCard(GCS.indexOf(NEAR[0].g))}
+/* busca de endereço: CEP pelo ViaCEP, endereço pelo Photon (OpenStreetMap). Grátis, sem chave. */
+const REG=[BB[2]-.12,BB[0]-.1,BB[3]+.12,BB[1]+.1]; /* Nova Odessa e cidades vizinhas */
+let ADDR=[],gT=0,gN=0;
+async function geocode(q){
+  let txt=q,cepInfo=null;const cep=q.replace(/\D/g,'');
+  if(/^\d{5}-?\d{3}$/.test(q.trim())){try{const c=await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json();
+      if(!c.erro){cepInfo=c;txt=[c.logradouro,c.bairro,c.localidade].filter(Boolean).join(', ')}}catch(e){}}
+  else if(!/nova odessa|americana|sumar|santa b|paul|hortol/i.test(q))txt=q+', Nova Odessa';
+  const u=`${CFG.mapa.geocoder}?q=${encodeURIComponent(txt)}&limit=6&lat=${(BB[0]+BB[1])/2}&lon=${(BB[2]+BB[3])/2}&bbox=${REG.join(',')}`;
+  const j=await (await fetch(u)).json();
+  return (j.features||[]).map(f=>{const p=f.properties,[ln,la]=f.geometry.coordinates;
+    const rua=[p.street||p.name,p.housenumber].filter(Boolean).join(', ');
+    return{label:rua||p.name||txt,sub:[p.district||(cepInfo&&cepInfo.bairro),p.city||(cepInfo&&cepInfo.localidade)].filter(Boolean).join(' · '),lat:la,lng:ln}})
+    .filter(a=>a.lat>=REG[1]&&a.lat<=REG[3]&&a.lng>=REG[0]&&a.lng<=REG[2])}
+function renderE(){const q=sq.value.trim();
+  if(q.length<4){sres.innerHTML='<div class="none">Digite seu endereço com número, ou o CEP.<br><small>Ex.: Rua Pedro de Oliveira, 200 · ou 13380-000</small></div><p class="priv">O endereço não fica salvo. Serve só para calcular o Conviver mais perto.</p>';return}
+  sres.innerHTML='<div class="none">Procurando…</div>';clearTimeout(gT);const n=++gN;
+  gT=setTimeout(async()=>{let list=[];try{list=await geocode(q)}catch(e){if(n===gN)sres.innerHTML='<div class="none">Não deu para buscar o endereço agora. Confira a internet ou escolha seu bairro na aba Buscar Conviver.</div>';return}
+    if(n!==gN)return;ADDR=list;
+    sres.innerHTML=list.length?'<div class="sh">É UM DESSES?</div>'+list.map((a,i)=>`<button class="sr" data-g="${i}">${PIN}<div><b>${esc(a.label)}</b><span>${esc(a.sub)}</span></div><em>VER O MAIS PERTO →</em></button>`).join('')
+      :'<div class="none">Não achei esse endereço. Tente com o nome da rua e o número, ou o CEP.</div>'},CFG.mapa.esperaBusca||700)}
+function pickAddr(i){const a=ADDR[i];if(!a)return;srch.classList.remove('show');
+  setOrig({n:a.label,lat:a.lat,lng:a.lng,end:true});findNearest()}
+
+/* --- formulário + teclado --- */
+const F={name:'',tel:'',ok:false};let field='name';
+const form=$('#form'),iN=$('#fName'),iT=$('#fTel');
+const fmtTel=d=>d.length<=2?`(${d}`:`(${d.slice(0,2)}) ${d.slice(2,7)}${d.length>7?'-'+d.slice(7):''}`;
+const cap=s=>s.toLowerCase().replace(/(^|\s)(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
+/* monta o link do WhatsApp do líder com a mensagem pronta */
+function waLink(g,nome){const who=g?g.lider:CFG.contato.nome,num=g?g.whats:CFG.contato.whats;
+  const oi=who&&!/^equipe/i.test(who)?`Olá, ${who}!`:'Olá!';
+  const eu=nome?` Me chamo ${cap(nome.trim())}.`:'';
+  const quero=g?` Vi no Conviver Maps e quero conhecer o ${g.cat.badge} ${g.b} (${g.cat.dia.toLowerCase()} ${g.cat.h}).`:' Vi no Conviver Maps e quero participar de um Conviver.';
+  const tel=F.tel.length===11?` Meu WhatsApp: ${fmtTel(F.tel)}.`:'';
+  return `https://wa.me/${num}?text=${encodeURIComponent(oi+eu+quero+tel)}`}
+function openForm(){F.name='';F.tel=CFG.ddd+'9';F.ok=false;iN.value='';iT.value=fmtTel(F.tel);
+  $('#ck').classList.remove('on');$('#err').textContent='';$('#ok').classList.remove('show','q');
+  $('#fk').textContent=cur?cur.cat.badge.toUpperCase():'Conviveres';
+  const fg=$('#fgc');fg.classList.toggle('show',!!cur);
+  if(cur){fg.style.setProperty('--c',cur.cat.c);fg.querySelector('.pn').style.color=cur.cat.c;fg.querySelector('b').textContent=`${cur.cat.badge} ${cur.b}`;fg.querySelector('span').textContent=`${cur.cat.dia} ${cur.cat.h} · ${cur.rtxt||fmtKm(dist(cur))} · líder: ${cur.lider}`}
+  const who=cur?`${cur.lider}, líder do ${cur.cat.badge}`:`a ${CFG.contato.nome}`;
+  $('#fl').textContent=M?`Ao enviar, seu WhatsApp abre com a mensagem pronta para ${who}. É só apertar enviar.`
+    :`Ao enviar, aparece um QR code: aponte o celular e mande a mensagem pronta para ${who}.`;
+  [iN,iT].forEach(i=>i.inputMode=M?(i===iT?'tel':'text'):'none');
+  form.classList.add('show');setField('name',!M)}
+function render(){const ok=F.name.trim().length>=2&&F.tel.length===11&&F.ok;
+  const s=$('#send');s.classList.toggle('off',!ok);s.href=ok?waLink(cur,F.name):'#'}
+const KBL=['QWERTYUIOP','ASDFGHJKLÇ','ZXCVBNM','ÁÃÂÉÊÍÓÔÕÚ'];
+function setField(f,foc){field=f;document.querySelectorAll('.fld').forEach(x=>x.classList.toggle('on',x.dataset.f===f));
+  if(foc)(f==='tel'?iT:iN).focus({preventScroll:true});
+  if(M){render();return}
+  const kb=$('#kb');kb.className=f==='tel'?'num':'';
+  if(f==='tel')kb.innerHTML=['123','456','789'].map(r=>`<div class="r">${[...r].map(k=>`<button data-k="${k}">${k}</button>`).join('')}</div>`).join('')+`<div class="r"><button data-k="⌫">⌫</button><button data-k="0">0</button><button class="go w" data-k="ok">OK</button></div>`;
+  else kb.innerHTML=KBL.map((r,i)=>`<div class="r">${[...r].map(k=>`<button data-k="${k}">${k}</button>`).join('')}${i===2?'<button class="w" data-k="⌫" style="max-width:180px">⌫</button>':''}</div>`).join('')+`<div class="r"><button class="w" data-k=" ">ESPAÇO</button><button class="w go" data-k="next" style="max-width:280px">PRÓXIMO →</button></div>`;
+  kb.insertAdjacentHTML('beforeend',`<div class="qrrow"><div class="qr" id="qr2"></div><div class="qrt" style="width:220px">PREFERE PELO CELULAR?<br>APONTE A CÂMERA E FALE DIRETO COM ${esc((cur?cur.lider:CFG.contato.nome).toUpperCase())}</div></div>`);
+  qr($('#qr2'),waLink(cur,''));
+  render()}
+/* teclado da tela (totem) */
+function key(k){if(field==='name'){if(k==='⌫')F.name=F.name.slice(0,-1);else if(k==='next')return setField('tel',true);else if(k===' '){if(F.name&&!F.name.endsWith(' '))F.name+=' '}else if(F.name.length<40)F.name=cap(F.name+k);iN.value=F.name}
+  else{if(k==='⌫')F.tel=F.tel.slice(0,-1);else if(k==='ok'){if(!F.ok)$('#ck').animate([{transform:'scale(1)'},{transform:'scale(1.03)'},{transform:'scale(1)'}],300)}else if(/\d/.test(k)&&F.tel.length<11)F.tel+=k;iT.value=fmtTel(F.tel)}
+  render()}
+$('#kb').onclick=e=>{const b=e.target.closest('button[data-k]');if(b)key(b.dataset.k)};
+/* digitação de verdade (celular ou teclado físico) */
+iN.addEventListener('input',()=>{F.name=iN.value;render()});
+iT.addEventListener('input',()=>{F.tel=iT.value.replace(/\D/g,'').slice(0,11);iT.value=fmtTel(F.tel);render()});
+[iN,iT].forEach(i=>i.addEventListener('focus',()=>setField(i.dataset.f)));
+iN.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();setField('tel',true)}});
+$('#ck').onclick=()=>{F.ok=!F.ok;$('#ck').classList.toggle('on',F.ok);render()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&form.classList.contains('show')){form.classList.remove('show');closeCard()}});
+
+const KEY='gcmaps_leads';
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return[]}};
+$('#send').addEventListener('click',e=>{
+  if($('#send').classList.contains('off')){e.preventDefault();
+    $('#err').textContent=F.name.trim().length<2?'Digite seu nome.':F.tel.length<11?'Confira o WhatsApp (DDD + 9 dígitos).':'Marque a autorização para continuar.';return}
+  const list=load();const d=new Date(),nome=cap(F.name.trim());
+  list.push({quando:d.toLocaleString('pt-BR'),nome,whatsapp:fmtTel(F.tel),gc:cur?`${cur.cat.badge} ${cur.b}`:'(qualquer Conviver)',categoria:cur?cur.cat.nm:'',lider:cur?cur.lider:CFG.contato.nome});
+  try{localStorage.setItem(KEY,JSON.stringify(list))}catch{}
+  const first=nome.split(' ')[0],who=cur?cur.lider:CFG.contato.nome,link=waLink(cur,F.name);
+  const ok=$('#ok');
+  if(M){/* celular: o link já abre o WhatsApp */
+    $('#okh').textContent='Agora é no WhatsApp!';
+    $('#okp').textContent=`${first}, seu WhatsApp abriu com a mensagem pronta para ${who}. É só apertar enviar. Se não abriu, toque abaixo.`;
+    ok.classList.remove('q');ok.classList.add('show');
+    $('#okl').href=link;ok.querySelector('.okq').style.display='flex';$('#qr3').style.display='none'}
+  else{e.preventDefault();/* totem: mostra QR para a pessoa mandar do próprio celular */
+    $('#okh').textContent=`Falta só um passo, ${first}!`;
+    $('#okp').textContent=`Aponte a câmera do seu celular para o QR code. O WhatsApp abre com a mensagem pronta para ${who}, é só enviar.`;
+    $('#qr3').style.display='';qr($('#qr3'),link);$('#okl').href=link;ok.querySelector('.okq').style.display='';
+    ok.classList.add('show','q');clearTimeout(idle);idle=setTimeout(reset,45000)}
+});
+$('#okx').onclick=()=>{form.classList.remove('show');closeCard()};
+$('#fx').onclick=()=>{form.classList.remove('show');closeCard()};
+$('#ctaCard').onclick=()=>{card.classList.remove('show');openForm()};$('#x').onclick=()=>{closeCard();filter(active)};$('#ctaMain').onclick=()=>{closeCard();openForm()};
+
+/* --- busca --- */
+const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+const srch=$('#search'),sq=$('#sq'),sres=$('#sres');
+const PIN='<svg class="pn" viewBox="0 0 40 52"><path d="M20 2C10 2 3 9.5 3 19c0 12 17 31 17 31s17-19 17-31C37 9.5 30 2 20 2z" fill="currentColor"/><circle cx="20" cy="19" r="7" fill="#3e4452"/></svg>';
+function openSearch(){sq.value='';picking=false;setMode('busca');sq.inputMode=M?'search':'none';srch.classList.add('show');renderS();
+  if(!M){const kb=$('#skb');kb.innerHTML=['1234567890','QWERTYUIOP','ASDFGHJKLÇ','ZXCVBNM'].map((r,i)=>`<div class="r">${[...r].map(k=>`<button data-k="${k}">${k}</button>`).join('')}${i===3?'<button class="w" data-k="⌫" style="max-width:180px">⌫</button>':''}</div>`).join('')+'<div class="r"><button data-k=",">,</button><button data-k="-">-</button><button class="w" data-k=" ">ESPAÇO</button><button class="w" data-k="clr" style="max-width:240px">LIMPAR</button></div>'}
+  sq.focus({preventScroll:true})}
+let picking=false,smode='busca';
+function setMode(m){smode=m;picking=false;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  $('.orow').style.display=m==='end'?'none':'';sq.placeholder=m==='end'?'Rua e número, ou CEP':'Bairro, tipo de Conviver ou nome do líder';
+  sq.inputMode=M?(m==='end'?'text':'search'):'none';sq.autocomplete=m==='end'?'street-address':'off'}
+$('.tabs').onclick=e=>{const b=e.target.closest('button[data-m]');if(!b)return;setMode(b.dataset.m);sq.value='';renderS();sq.focus({preventScroll:true})};
+$('#card .alts').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)openCard(+b.dataset.i)};
+const obName=()=>orig.end?'Seu endereço':orig.igreja?orig.n:orig.gps?'Minha localização':shortB(orig.n);
+function useGPS(r){const sp=r.querySelector('span');sp.textContent='Procurando você…';
+  navigator.geolocation.getCurrentPosition(p=>{setOrig({n:'Minha localização',lat:p.coords.latitude,lng:p.coords.longitude,gps:true});picking=false;sq.value='';sq.placeholder='Bairro, tipo de Conviver ou nome do líder';renderS();map.flyTo([p.coords.latitude,p.coords.longitude],15,{duration:RM?0:.8})},
+    ()=>{sp.textContent='Não deu para pegar sua localização. Escolha seu bairro abaixo.'},{enableHighAccuracy:true,timeout:10000})}
+function renderS(){if(smode==='end')return renderE();$('#ob').textContent=obName();
+  if(picking){const list=[[ORIG_IGREJA.n,null]].concat(Object.keys(BX).filter(b=>!norm(sq.value)||norm(b).includes(norm(sq.value))).sort((a,b)=>a.localeCompare(b)).map(b=>[b,b]));
+    sres.innerHTML='<div class="sh">DE ONDE VOCÊ VAI SAIR?</div>'+(M&&navigator.geolocation?`<button class="sr o${orig.gps?' sel':''}" data-o="__gps"><i></i><div><b>Usar minha localização</b><span>O celular pergunta se pode usar o GPS</span></div></button>`:'')+list.map(([n,b])=>`<button class="sr o${(b===null?orig.igreja:orig.n===b)?' sel':''}" data-o="${b===null?'':esc(b)}"><i></i><div><b>${esc(b===null?n:'Moro no '+n)}</b><span>${b===null?'Ponto de partida padrão':'Distâncias a partir deste bairro'}</span></div></button>`).join('');return}
+  const q=norm(sq.value);
+  const bs=Object.keys(BX).filter(b=>!q||norm(b).includes(q)).map(b=>[b,GCS.filter(g=>g.b===b).length,distXY(BX[b][0],BX[b][1])]).sort((a,b)=>(b[1]>0)-(a[1]>0)||a[2]-b[2]);
+  const gs=GCS.map((g,i)=>[g,i,dist(g)]).filter(([g])=>!q||[g.b,g.cat.nm,g.cat.sub,g.cat.badge,g.lider,g.cat.dia].some(v=>norm(v).includes(q))).sort((a,b)=>a[2]-b[2]);
+  const gHTML=gs.slice(0,q?20:6).map(([g,i,d])=>`<button class="sr" data-i="${i}" style="--c:${g.cat.c}"><i></i><div><b>${esc(g.cat.badge+' '+g.b)}</b><span>${fmtKm(d)} · ${esc(g.cat.dia+' '+g.cat.h+' · líder: '+g.lider)}</span></div><em>${eta(d).toUpperCase()}</em></button>`).join('');
+  let h='';
+  const near=`MAIS PERTO ${orig.end?'DO SEU ENDEREÇO':orig.gps?'DE VOCÊ':orig.igreja?'DA '+esc(orig.n.toUpperCase()):'DE '+esc(shortB(orig.n).toUpperCase())}`;
+  if(!q&&gs.length)h+=`<div class="sh">Conviveres ${near}</div>`+gHTML;
+  if(bs.length)h+=`<div class="sh">BAIRROS${q?'':' · '+near}</div>`+bs.slice(0,q?8:30).map(([b,n,d])=>`<button class="sr" data-b="${esc(b)}">${PIN}<div><b>${esc(b)}</b><span>${fmtKm(d)} · ${n?`${n} Conviver${n>1?'es':''}`:'Ainda sem Conviver'}</span></div><em>VER NO MAPA →</em></button>`).join('');
+  if(q&&gs.length)h+='<div class="sh">Conviveres · DO MAIS PERTO AO MAIS LONGE</div>'+gHTML;
+  sres.innerHTML=h||'<div class="none">Nada encontrado. Tente outro bairro ou toque em "Quero participar de um Conviver".</div>'}
+sq.addEventListener('input',renderS);
+$('#skb').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;
+  sq.value=k==='⌫'?sq.value.slice(0,-1):k==='clr'?'':sq.value.length<40?sq.value+k:sq.value;renderS()};
+$('#ob').onclick=()=>{picking=!picking;sq.value='';sq.placeholder=picking?'Digite o seu bairro':'Bairro, tipo de Conviver ou nome do líder';renderS()};
+sres.onclick=e=>{const r=e.target.closest('.sr');if(!r)return;
+  if(r.dataset.g!=null){pickAddr(+r.dataset.g);return}
+  if(r.dataset.o!=null){const b=r.dataset.o;if(b==='__gps'){useGPS(r);return}setOrig(b?{n:b,lat:BX[b][0],lng:BX[b][1]}:ORIG_IGREJA);picking=false;sq.value='';sq.placeholder='Bairro, tipo de Conviver ou nome do líder';renderS();return}
+  srch.classList.remove('show');
+  if(r.dataset.b!=null)filter('b:'+r.dataset.b);else{const i=+r.dataset.i;const g=GCS[i];filter(g.cat.id);setTimeout(()=>openCard(i),350)}};
+$('#sbtn').onclick=openSearch;$('#sx').onclick=()=>srch.classList.remove('show');
+addEventListener('keydown',e=>{if(e.key==='Escape')srch.classList.remove('show')});
+
+/* --- área do operador: segure o logo por 3s --- */
+let hold;const lg=$('#logo');
+lg.addEventListener('pointerdown',()=>hold=setTimeout(openAdmin,3000));
+['pointerup','pointerleave'].forEach(ev=>lg.addEventListener(ev,()=>clearTimeout(hold)));
+function openAdmin(){const l=load();$('#csv').value=['quando;nome;whatsapp;gc;categoria;lider'].concat(l.map(r=>[r.quando,r.nome,r.whatsapp,r.gc,r.categoria,r.lider||''].join(';'))).join('\n');$('#admin').classList.add('show')}
+$('#ax').onclick=()=>$('#admin').classList.remove('show');
+$('#cp').onclick=async()=>{try{await navigator.clipboard.writeText($('#csv').value);$('#cpm').textContent='Copiado!'}catch{$('#csv').select();$('#cpm').textContent='Selecionado — use Ctrl+C'}};
+let clrN=0;$('#clr').onclick=()=>{if(++clrN<2){$('#clr').textContent='Toque de novo p/ confirmar';return}try{localStorage.removeItem(KEY)}catch{}clrN=0;$('#clr').textContent='Apagar todos';openAdmin()};
+
+/* --- volta ao início se ninguém mexer --- */
+let idle;function reset(){form.classList.remove('show');srch.classList.remove('show');setOrig(ORIG_IGREJA);closeCard();$('#admin').classList.remove('show');filter('')}
+const poke=()=>{clearTimeout(idle);if(!M)idle=setTimeout(reset,CFG.idleSeg*1000)};
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,poke));poke();
+ready=true;
+}
+</script>
+</body>
+</html>
