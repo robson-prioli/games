@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Joguinhos</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(circle at 20% 0%, #1e2a4a 0%, #0d1020 60%);
+    color: #e8ecf5;
+    padding: 48px 20px;
+  }
+
+  header { text-align: center; margin-bottom: 36px; }
+  header h1 { font-size: 2.6rem; letter-spacing: 1px; }
+  header p { color: #9aa4c0; margin-top: 6px; }
+
+  .busca {
+    display: block;
+    width: 100%;
+    max-width: 360px;
+    margin: 22px auto 0;
+    padding: 12px 16px;
+    border-radius: 999px;
+    border: 1px solid #2c3658;
+    background: #151a30;
+    color: #e8ecf5;
+    font-size: 1rem;
+    outline: none;
+  }
+  .busca:focus { border-color: #6c8cff; }
+
+  .grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 20px;
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 24px;
+    border-radius: 18px;
+    background: #151a30;
+    border: 1px solid #232b48;
+    text-decoration: none;
+    color: inherit;
+    transition: transform .2s, border-color .2s, box-shadow .2s;
+  }
+  .card:hover {
+    transform: translateY(-5px);
+    border-color: var(--cor);
+    box-shadow: 0 10px 30px -10px var(--cor);
+  }
+
+  .icone {
+    width: 56px; height: 56px;
+    display: grid; place-items: center;
+    font-size: 1.9rem;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--cor) 20%, transparent);
+  }
+
+  .card h2 { font-size: 1.25rem; }
+  .card p { font-size: .9rem; color: #9aa4c0; line-height: 1.4; flex: 1; }
+  .card span { font-size: .85rem; font-weight: 600; color: var(--cor); }
+
+  .vazio { text-align: center; color: #9aa4c0; grid-column: 1 / -1; display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎮 Joguinhos</h1>
+  <p>Escolha um jogo para começar</p>
+  <input class="busca" type="text" placeholder="Buscar jogo..." id="busca">
+</header>
+
+<main class="grade" id="grade">
+  <p class="vazio" id="vazio">Nenhum jogo encontrado.</p>
+</main>
+
+<script>
+  // Para adicionar um jogo novo, é só incluir um item nesta lista
+  const jogos = [
+    { arquivo: "bolinhas.html",      nome: "Bolinhas",       icone: "🔵", cor: "#4fc3f7", descricao: "Diversão com bolinhas." },
+    { arquivo: "ceudeaco.html",      nome: "Céu de Aço",     icone: "✈️", cor: "#ff7043", descricao: "Combate aéreo com caças." },
+    { arquivo: "conviver.html",      nome: "Conviver",       icone: "🏠", cor: "#81c784", descricao: "Conviver." },
+    { arquivo: "mergulho.html",      nome: "Mergulho",       icone: "🌊", cor: "#26c6da", descricao: "Desça até o fundo do mar... se tiver coragem." },
+    { arquivo: "quadroaquadro.html", nome: "Quadro a Quadro", icone: "🟪", cor: "#ba68c8", descricao: "Quadro a quadro." },
+    { arquivo: "Quiz-TACS.html",     nome: "Quiz TACS",      icone: "❓", cor: "#ffd54f", descricao: "Teste seus conhecimentos." }
+  ];
+
+  const grade = document.getElementById("grade");
+  const vazio = document.getElementById("vazio");
+
+  jogos.forEach(jogo => {
+    const card = document.createElement("a");
+    card.className = "card";
+    card.href = jogo.arquivo;
+    card.style.setProperty("--cor", jogo.cor);
+    card.dataset.nome = jogo.nome.toLowerCase();
+    card.innerHTML = `
+      <div class="icone">${jogo.icone}</div>
+      <h2>${jogo.nome}</h2>
+      <p>${jogo.descricao}</p>
+      <span>Jogar →</span>
+    `;
+    grade.appendChild(card);
+  });
+
+  document.getElementById("busca").addEventListener("input", e => {
+    const termo = e.target.value.toLowerCase().trim();
+    let visiveis = 0;
+    document.querySelectorAll(".card").forEach(card => {
+      const mostra = card.dataset.nome.includes(termo);
+      card.style.display = mostra ? "" : "none";
+      if (mostra) visiveis++;
+    });
+    vazio.style.display = visiveis ? "none" : "block";
+  });
+</script>
+
+</body>

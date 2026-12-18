@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#15253D">
+  <title>Quiz TACS IRATA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+/* Quiz TACS — visual de canteiro: concreto, azul-marinho de uniforme,
+   amarelo alta-visibilidade e a corda kernmantle como elemento principal. */
+:root {
+  --concreto: #E3E5E6;
+  --papel: #F7F8F8;
+  --marinho: #15253D;
+  --marinho-2: #24395A;
+  --hivis: #F3E600;
+  --aco: #5E6976;
+  --linha: #C9CED3;
+  --sinal: #C62A1B;
+  --seguro: #1B7F46;
+
+  --fonte-titulo: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --fonte-texto: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* escala tipográfica 1.25 */
+  --t-1: 0.8rem;
+  --t0: 1rem;
+  --t1: 1.25rem;
+  --t2: 1.563rem;
+  --t3: 1.953rem;
+  --t4: 2.441rem;
+  --t5: 3.815rem;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--concreto);
+  color: var(--marinho);
+  font-family: var(--fonte-texto);
+  font-size: 17px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--marinho); outline-offset: 3px; }
+code { font-size: .92em; background: var(--papel); padding: 0 4px; border-radius: 3px; }
+
+/* ---------- Topo ---------- */
+.topo {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 12px;
+  min-height: 58px; padding: 8px 16px;
+  padding-top: max(8px, env(safe-area-inset-top));
+  background: var(--marinho); color: var(--papel);
+}
+.topo-titulo {
+  flex: 1;
+  font-family: var(--fonte-titulo); font-weight: 700; font-size: var(--t1); letter-spacing: .3px;
+}
+.topo-sair {
+  border: 0; background: none; color: var(--hivis);
+  font-weight: 600; padding: 8px 4px; cursor: pointer;
+}
+.btn-icone {
+  display: grid; place-items: center;
+  width: 42px; height: 42px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,.18); background: transparent; color: inherit; cursor: pointer;
+}
+.btn-icone:hover { background: rgba(255,255,255,.08); }
+.topo :focus-visible { outline-color: var(--hivis); }
+
+/* ---------- Telas ---------- */
+main { max-width: 680px; margin: 0 auto; padding: 28px 18px calc(48px + env(safe-area-inset-bottom)); }
+.tela { display: none; }
+.tela.ativa { display: block; }
+
+h1 {
+  font-family: var(--fonte-titulo); font-weight: 800;
+  font-size: clamp(var(--t4), 11vw, var(--t5)); line-height: .95;
+  letter-spacing: -.5px; margin: 0 0 14px; max-width: 12ch;
+}
+.sub { color: var(--aco); margin: 0 0 24px; max-width: 52ch; }
+
+/* ---------- Lista de modos (etiquetas de equipamento) ---------- */
+.modos { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--marinho); }
+.modos li { border-bottom: 1px solid var(--linha); }
+.modo {
+  display: grid; grid-template-columns: 1fr auto; column-gap: 12px;
+  width: 100%; padding: 18px 4px 18px 18px;
+  border: 0; background: none; text-align: left; cursor: pointer;
+  position: relative;
+}
+.modo::before {
+  content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 6px;
+  background: var(--linha); transition: background .15s;
+}
+.modo:hover::before, .modo:focus-visible::before { background: var(--hivis); }
+.modo:hover { background: rgba(255,255,255,.45); }
+.modo-nome { font-family: var(--fonte-titulo); font-weight: 700; font-size: var(--t2); line-height: 1.1; }
+.modo-desc { grid-column: 1; color: var(--aco); font-size: .95rem; }
+.modo-recorde {
+  grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: right;
+  font-family: var(--fonte-titulo); font-weight: 700; font-size: var(--t1); line-height: 1.1;
+}
+.modo-recorde small { display: block; font-family: var(--fonte-texto); font-weight: 500; font-size: var(--t-1); color: var(--aco); }
+.modo:disabled { cursor: not-allowed; opacity: .55; }
+.modo:disabled:hover { background: none; }
+.modo:disabled::before { background: var(--linha); }
+
+/* ---------- Botões ---------- */
+.btn {
+  display: block; width: 100%; min-height: 54px; padding: 14px 18px;
+  border-radius: 8px; border: 2px solid transparent;
+  font-weight: 700; font-size: 1.05rem; cursor: pointer; text-align: center;
+}
+.btn.principal { background: var(--marinho); color: var(--papel); }
+.btn.principal:hover { background: var(--marinho-2); }
+.btn.secundario { background: transparent; border-color: var(--marinho); color: var(--marinho); }
+.btn.secundario:hover { background: var(--papel); }
+.btn.texto-perigo { background: none; color: var(--sinal); min-height: 44px; font-weight: 600; text-decoration: underline; }
+
+.erro-carga { margin-top: 24px; padding: 16px; border: 2px dashed var(--aco); border-radius: 8px; color: var(--aco); }
+
+/* ---------- HUD ---------- */
+.hud { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.hud-esq { color: var(--aco); font-weight: 600; }
+.hud-dir { display: flex; align-items: baseline; gap: 14px; }
+.pontos { font-family: var(--fonte-titulo); font-weight: 800; font-size: var(--t3); line-height: 1; }
+.combo {
+  font-family: var(--fonte-titulo); font-weight: 700; font-size: var(--t0);
+  background: var(--hivis); padding: 2px 8px; border-radius: 4px;
+}
+.vidas { display: inline-flex; gap: 5px; }
+.vida { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--marinho); }
+.vida.cheia { background: var(--marinho); }
+.vida.perdida { border-color: var(--linha); }
+
+/* ---------- A corda: progresso e cronômetro ---------- */
+.corda {
+  height: 14px; border-radius: 7px; overflow: hidden;
+  background: repeating-linear-gradient(90deg, var(--linha) 0 8px, transparent 8px 14px);
+}
+.corda-cheia {
+  height: 100%; width: 0; border-radius: 7px;
+  /* trama da capa da corda: torção diagonal marinho/amarelo */
+  background:
+    repeating-linear-gradient(60deg, var(--marinho) 0 5px, var(--hivis) 5px 8px, var(--marinho) 8px 13px, #fff 13px 15px);
+  transition: width .35s ease;
+}
+.corda.tempo .corda-cheia { transition: none; }
+.corda.alerta .corda-cheia {
+  background: repeating-linear-gradient(60deg, var(--sinal) 0 5px, var(--hivis) 5px 8px, var(--sinal) 8px 13px, #fff 13px 15px);
+}
+.relogio {
+  margin-top: 8px; text-align: right;
+  font-family: var(--fonte-titulo); font-weight: 800; font-size: var(--t2); line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.relogio.alerta { color: var(--sinal); }
+
+/* ---------- Pergunta ---------- */
+.pergunta { margin-top: 22px; }
+.pergunta-meta { color: var(--aco); font-size: .9rem; margin: 0 0 6px; }
+#textoPergunta {
+  font-family: var(--fonte-texto); font-weight: 700;
+  font-size: clamp(1.2rem, 4.8vw, 1.5rem); line-height: 1.35; margin: 0 0 20px; max-width: 40ch;
+}
+.opcoes { display: grid; gap: 10px; }
+.opcao {
+  display: flex; align-items: flex-start; gap: 14px;
+  width: 100%; min-height: 56px; padding: 14px 16px; text-align: left;
+  border-radius: 8px; border: 2px solid var(--linha); background: var(--papel);
+  font-size: 1rem; line-height: 1.4; cursor: pointer;
+  transition: border-color .12s, background .12s;
+}
+.opcao:hover:not(:disabled) { border-color: var(--marinho); }
+.opcao:active:not(:disabled) { transform: scale(.99); }
+.opcao .letra {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 4px;
+  background: var(--concreto); font-family: var(--fonte-titulo); font-weight: 700;
+}
+.opcao:disabled { cursor: default; }
+.opcao.certa { border-color: var(--seguro); background: #E4F3EA; }
+.opcao.certa .letra { background: var(--seguro); color: #fff; }
+.opcao.errada { border-color: var(--sinal); background: #FBE7E4; }
+.opcao.errada .letra { background: var(--sinal); color: #fff; }
+.opcao.apagada { opacity: .5; }
+.opcao.treme { animation: treme .3s; }
+@keyframes treme { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+.feedback { margin-top: 18px; padding: 14px 16px; border-left: 6px solid var(--seguro); background: var(--papel); border-radius: 0 8px 8px 0; }
+.feedback.erro { border-left-color: var(--sinal); }
+.feedback p { margin: 0 0 6px; max-width: 60ch; }
+.feedback-titulo { font-weight: 700; }
+.ref { color: var(--aco); font-size: .88rem; }
+
+.rodape-acao { position: sticky; bottom: 0; padding: 14px 0 max(6px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--concreto) 30%); }
+
+/* ---------- Resultado ---------- */
+.res-modo { color: var(--aco); font-weight: 600; margin: 0; }
+.res-numero { font-family: var(--fonte-titulo); font-weight: 800; line-height: .9; margin: 4px 0 10px; }
+.res-numero span { font-size: clamp(5rem, 28vw, 8rem); }
+.res-numero small { font-size: var(--t2); margin-left: 6px; color: var(--aco); }
+.selo {
+  display: inline-block; margin: 0 0 12px; padding: 4px 12px; border-radius: 4px;
+  background: var(--hivis); font-family: var(--fonte-titulo); font-weight: 700; font-size: var(--t1);
+}
+#mensagemFinal { font-family: var(--fonte-titulo); font-weight: 700; font-size: var(--t3); line-height: 1.1; margin: 0 0 6px; }
+.res-acoes { display: grid; gap: 10px; margin-bottom: 32px; }
+.lista-erros h3 { font-family: var(--fonte-titulo); font-size: var(--t2); margin: 0 0 10px; border-top: 2px solid var(--marinho); padding-top: 14px; }
+.item-erro { padding: 14px 0; border-bottom: 1px solid var(--linha); }
+.item-erro p { margin: 0 0 4px; max-width: 60ch; }
+.item-erro .sua { color: var(--sinal); }
+.item-erro .certa-txt { color: var(--seguro); font-weight: 600; }
+
+/* ---------- Painel de ajustes ---------- */
+.fundo-painel { position: fixed; inset: 0; z-index: 9; background: rgba(21,37,61,.45); }
+.painel {
+  position: fixed; inset: auto 0 0 0; z-index: 10;
+  max-height: 88dvh; overflow-y: auto;
+  padding: 18px 20px calc(24px + env(safe-area-inset-bottom));
+  background: var(--papel); border-radius: 16px 16px 0 0;
+  transform: translateY(105%); transition: transform .28s ease;
+  visibility: hidden;
+}
+.painel.aberto { transform: none; visibility: visible; }
+@media (min-width: 760px) {
+  .painel { inset: 0 0 0 auto; width: 380px; max-height: none; border-radius: 0; transform: translateX(105%); }
+}
+.painel-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.painel-topo h3 { font-family: var(--fonte-titulo); font-size: var(--t3); margin: 0; }
+.painel .btn-icone { border-color: var(--linha); }
+fieldset { border: 0; border-top: 1px solid var(--linha); margin: 0; padding: 16px 0; }
+legend { font-weight: 700; padding: 0; margin-bottom: 10px; float: left; width: 100%; }
+legend + * { clear: both; }
+.qtd-linha { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.qtd-linha input[type=range] { flex: 1; accent-color: var(--marinho); height: 32px; }
+.qtd-linha input[type=number] {
+  width: 80px; min-height: 44px; text-align: center; border-radius: 8px;
+  border: 2px solid var(--linha); background: #fff; color: var(--marinho);
+  font: 700 1.1rem var(--fonte-texto);
+}
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button {
+  flex: 1; min-width: 56px; min-height: 44px; border-radius: 8px; cursor: pointer;
+  border: 2px solid var(--linha); background: #fff; font-weight: 600;
+}
+.chips button[aria-pressed="true"] { border-color: var(--marinho); background: var(--marinho); color: var(--papel); }
+.nota { color: var(--aco); font-size: .9rem; margin: 8px 0 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+</style>
+</head>
+<body>
+  <header class="topo">
+    <button id="btnSair" class="topo-sair" hidden>‹ Modos</button>
+    <span id="topoTitulo" class="topo-titulo">Quiz TACS</span>
+    <button id="btnPainel" class="btn-icone" aria-label="Abrir ajustes" title="Ajustes">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.3 7.3 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.3 7.3 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.7 1.7 1l.4 2.5h4l.4-2.5c.6-.3 1.2-.6 1.7-1l2.4 1 2-3.4-2.1-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg>
+    </button>
+  </header>
+
+  <main id="app">
+    <!-- ===== Menu de modos ===== -->
+    <section id="telaInicio" class="tela ativa" aria-labelledby="tituloInicio">
+      <h1 id="tituloInicio">Treine para a avaliação&nbsp;IRATA</h1>
+      <p class="sub"><span id="infoBanco">…</span> perguntas do TACS 2021 e 2023. Escolha como quer jogar.</p>
+
+      <ul class="modos" id="listaModos">
+        <li>
+          <button class="modo" data-modo="classico">
+            <span class="modo-nome">Clássico</span>
+            <span class="modo-desc" id="descClassico">20 perguntas, com explicação depois de cada uma</span>
+            <span class="modo-recorde" id="recClassico"></span>
+          </button>
+        </li>
+        <li>
+          <button class="modo" data-modo="tempo">
+            <span class="modo-nome">Contra o tempo</span>
+            <span class="modo-desc" id="descTempo">Acerte o máximo em 90 segundos</span>
+            <span class="modo-recorde" id="recTempo"></span>
+          </button>
+        </li>
+        <li>
+          <button class="modo" data-modo="sobrevivencia">
+            <span class="modo-nome">Sobrevivência</span>
+            <span class="modo-desc" id="descSobrevivencia">Vá até errar 3 vezes</span>
+            <span class="modo-recorde" id="recSobrevivencia"></span>
+          </button>
+        </li>
+        <li>
+          <button class="modo" data-modo="revisao" id="modoRevisao">
+            <span class="modo-nome">Revisar erros</span>
+            <span class="modo-desc" id="descRevisao">As perguntas que você errou ficam guardadas aqui</span>
+            <span class="modo-recorde" id="recRevisao"></span>
+          </button>
+        </li>
+      </ul>
+
+      <div id="erroCarga" class="erro-carga" hidden>
+        <p>O navegador não deixou ler o <code>perguntas.json</code> porque o arquivo foi aberto direto do computador. Selecione o arquivo para carregar as perguntas.</p>
+        <label class="btn secundario">
+          Selecionar perguntas.json
+          <input type="file" id="arquivoJson" accept=".json,application/json" hidden>
+        </label>
+      </div>
+    </section>
+
+    <!-- ===== Jogo ===== -->
+    <section id="telaPergunta" class="tela">
+      <div class="hud">
+        <div class="hud-esq" id="hudEsq">1 de 20</div>
+        <div class="hud-dir">
+          <span id="hudVidas" class="vidas" hidden></span>
+          <span id="hudCombo" class="combo" hidden></span>
+          <span id="hudPontos" class="pontos">0</span>
+        </div>
+      </div>
+
+      <div class="corda" aria-hidden="true">
+        <div class="corda-cheia" id="corda"></div>
+      </div>
+      <div id="relogio" class="relogio" hidden aria-live="off">90</div>
+
+      <article class="pergunta">
+        <p class="pergunta-meta" id="perguntaMeta"></p>
+        <h2 id="textoPergunta"></h2>
+        <div id="opcoes" class="opcoes" role="group" aria-label="Alternativas"></div>
+
+        <div id="feedback" class="feedback" hidden aria-live="polite">
+          <p id="feedbackTitulo" class="feedback-titulo"></p>
+          <p id="feedbackTexto"></p>
+          <p id="feedbackRef" class="ref"></p>
+        </div>
+      </article>
+
+      <div class="rodape-acao">
+        <button id="btnProxima" class="btn principal" hidden>Próxima pergunta</button>
+      </div>
+    </section>
+
+    <!-- ===== Resultado ===== -->
+    <section id="telaResultado" class="tela" aria-live="polite">
+      <p class="res-modo" id="resModo"></p>
+      <div class="res-numero"><span id="resNumero">0</span><small id="resUnidade"></small></div>
+      <p id="resRecorde" class="selo" hidden>Novo recorde</p>
+      <h2 id="mensagemFinal"></h2>
+      <p id="resumoFinal" class="sub"></p>
+      <div class="res-acoes">
+        <button id="btnDeNovo" class="btn principal">Jogar de novo</button>
+        <button id="btnMenu" class="btn secundario">Escolher outro modo</button>
+      </div>
+      <div id="listaErros" class="lista-erros"></div>
+    </section>
+  </main>
+
+  <!-- ===== Ajustes ===== -->
+  <div id="fundoPainel" class="fundo-painel" hidden></div>
+  <aside id="painel" class="painel" aria-hidden="true" aria-labelledby="tituloPainel">
+    <div class="painel-topo">
+      <h3 id="tituloPainel">Ajustes</h3>
+      <button id="btnFecharPainel" class="btn-icone" aria-label="Fechar ajustes">✕</button>
+    </div>
+
+    <fieldset>
+      <legend>Clássico: quantidade de perguntas</legend>
+      <div class="qtd-linha">
+        <input type="range" id="qtdRange" min="1" max="10" value="20" aria-label="Quantidade de perguntas">
+        <input type="number" id="qtdNumero" min="1" max="10" value="20" inputmode="numeric" aria-label="Quantidade de perguntas">
+      </div>
+      <div class="chips" id="chipsQtd">
+        <button data-qtd="10">10</button><button data-qtd="20">20</button><button data-qtd="30">30</button><button data-qtd="50">50</button><button data-qtd="max">Todas</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Contra o tempo: duração</legend>
+      <div class="chips" id="chipsTempo">
+        <button data-tempo="60">60 s</button><button data-tempo="90">90 s</button><button data-tempo="120">2 min</button><button data-tempo="180">3 min</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Sobrevivência: vidas</legend>
+      <div class="chips" id="chipsVidas">
+        <button data-vidas="1">1</button><button data-vidas="3">3</button><button data-vidas="5">5</button>
+      </div>
+    </fieldset>
+
+    <button id="btnResetar" class="btn principal">Salvar e reiniciar</button>
+    <p class="nota" id="notaReset">Volta para a escolha de modos com os novos ajustes.</p>
+
+    <button id="btnZerar" class="btn texto-perigo">Apagar recordes e erros guardados</button>
+  </aside>
+
+  <script type="application/json" id="dados-perguntas">{"titulo": "Quiz TACS IRATA", "descricao": "Perguntas tiradas do Esquema de Treinamento, Avaliação e Certificação (TACS) da IRATA — versões 2021 (v005) e 2023 (v006).", "total": 193, "perguntas": [{"id": 1, "categoria": "Sistema IRATA", "pergunta": "Em que ano a IRATA International foi fundada?", "opcoes": ["2001", "1992", "1975", "1988"], "correta": 3, "explicacao": "A associação foi fundada em 1988 para promover o sistema de trabalho seguro em acesso por corda.", "referencia": "Cláusula Prefácio / 1.1", "fonte": "Ambos"}, {"id": 2, "categoria": "Sistema IRATA", "pergunta": "Em que ano a IRATA produziu o primeiro esquema de certificação documentado?", "opcoes": ["2005", "2014", "1992", "1988"], "correta": 2, "explicacao": "O primeiro esquema documentado (antes chamado 'Requisitos Gerais IRATA') é de 1992.", "referencia": "Cláusula Prefácio / 1.1", "fonte": "Ambos"}, {"id": 3, "categoria": "Sistema IRATA", "pergunta": "Quais são os três elementos principais do sistema seguro de trabalho IRATA?", "opcoes": ["ICOP, logbook e certificado de primeiros socorros", "Normas ISO, ICOP e legislação local", "TACS, avaliador independente e seguro da empresa", "ICOP, TACS e empresas membro auditadas com seus procedimentos"], "correta": 3, "explicacao": "O sistema é formado pelo Código Internacional de Prática (ICOP), pelo TACS e pelas empresas membro auditadas e seus procedimentos operacionais.", "referencia": "Cláusula 6.2.1.1", "fonte": "Ambos"}, {"id": 4, "categoria": "Sistema IRATA", "pergunta": "Qual é o código do Código Internacional de Prática (ICOP)?", "opcoes": ["TC-101", "TC-032", "TC-102", "TC-122"], "correta": 2, "explicacao": "O ICOP é o TC-102; o TACS é o TC-101.", "referencia": "Cláusula 1.3 / 6.2.1.1", "fonte": "Ambos"}, {"id": 5, "categoria": "Sistema IRATA", "pergunta": "Qual é o código do Esquema de Treinamento, Avaliação e Certificação (TACS)?", "opcoes": ["TC-102", "FM-025", "QP-300", "TC-101"], "correta": 3, "explicacao": "O TACS é identificado como TC-101.", "referencia": "Cláusula 1.3 / 6.2.1.1", "fonte": "Ambos"}, {"id": 6, "categoria": "Sistema IRATA", "pergunta": "O TACS inclui procedimentos operacionais para tarefas específicas?", "opcoes": ["Sim, para todas as tarefas de acesso por corda", "Não; eles são definidos pelo avaliador no dia da avaliação", "Sim, mas só para Nível 3", "Não; eles são elaborados pelas empresas operadoras seguindo o ICOP"], "correta": 3, "explicacao": "O escopo deixa claro que procedimentos operacionais são feitos para cada tarefa pelas empresas operadoras, seguindo o ICOP.", "referencia": "Cláusula 1.4 / 1 Escopo", "fonte": "Ambos"}, {"id": 7, "categoria": "Sistema IRATA", "pergunta": "Segundo o TACS, qual o sentido do verbo 'deve'?", "opcoes": ["Indica uma opção do avaliador", "Indica uma recomendação", "Indica que a declaração é obrigatória", "Indica uma boa prática não obrigatória"], "correta": 2, "explicacao": "'Deve' indica obrigatoriedade; 'pode' indica recomendação.", "referencia": "Cláusula 2 Termos e definições", "fonte": "Ambos"}, {"id": 8, "categoria": "Sistema IRATA", "pergunta": "Segundo o TACS, qual o sentido do verbo 'pode'?", "opcoes": ["Indica obrigatoriedade", "Indica uma regra só para instrutores", "Indica que a declaração é uma recomendação", "Indica uma proibição"], "correta": 2, "explicacao": "'Pode' indica recomendação; 'deve' indica obrigatoriedade.", "referencia": "Cláusula 2 Termos e definições", "fonte": "Ambos"}, {"id": 9, "categoria": "Sistema IRATA", "pergunta": "Quem pode realizar cursos de treinamento que levam à certificação IRATA?", "opcoes": ["Somente empresas membro de treinamento IRATA plenas ou em período probatório", "Qualquer instrutor IRATA autônomo", "Qualquer empresa que tenha um técnico Nível 3", "Empresas não membro, desde que paguem taxa à IRATA"], "correta": 0, "explicacao": "Empresas não membro não podem fornecer treinamento IRATA.", "referencia": "Cláusula 1.3 / 4.4.1", "fonte": "Ambos"}, {"id": 10, "categoria": "Sistema IRATA", "pergunta": "O treinamento IRATA feito por terceiros (empresa não membro sob a certificação de uma membro) é permitido?", "opcoes": ["Sim, apenas para Nível 1", "Sim, com autorização do avaliador", "Não, não é mais permitido", "Sim, se supervisionado pela empresa membro"], "correta": 2, "explicacao": "Todo treinamento precisa ser dado por uma empresa membro certificada, nos seus locais auditados.", "referencia": "Cláusula 7.5.1", "fonte": "Ambos"}, {"id": 11, "categoria": "Sistema IRATA", "pergunta": "Quem pode usar o logotipo da IRATA?", "opcoes": ["Qualquer empresa que contrate técnicos IRATA", "Qualquer técnico certificado", "Empresas não membro que façam acesso por corda", "Apenas empresas membro IRATA"], "correta": 3, "explicacao": "Empresas não membro não podem anunciar treinamento IRATA nem usar o logotipo de forma alguma.", "referencia": "Cláusula 7.5.3 / 7.5.4", "fonte": "Ambos"}, {"id": 12, "categoria": "Sistema IRATA", "pergunta": "O que é o RAC da IRATA, citado no enquadramento jurídico?", "opcoes": ["Regulamento de Acesso por Corda", "Registro de Avaliação do Candidato", "Relatório Anual de Conformidade", "Comitê Consultivo Regional"], "correta": 3, "explicacao": "Membros podem contatar o Comitê Consultivo Regional (RAC) para informações sobre a legislação local.", "referencia": "Cláusula 6.2.2.1", "fonte": "Ambos"}, {"id": 13, "categoria": "Níveis e certificação", "pergunta": "Qual é a idade mínima para iniciar o treinamento IRATA?", "opcoes": ["21 anos", "16 anos", "18 anos na primeira data do treinamento", "18 anos na data da avaliação"], "correta": 2, "explicacao": "O candidato deve ter pelo menos 18 anos já no primeiro dia de treinamento.", "referencia": "Cláusula 4.2.1", "fonte": "Ambos"}, {"id": 14, "categoria": "Níveis e certificação", "pergunta": "Por quanto tempo a certificação IRATA é válida, em todos os níveis?", "opcoes": ["2 anos", "5 anos", "1 ano", "3 anos ou até a próxima avaliação"], "correta": 3, "explicacao": "A certificação vale três anos (ou até a próxima avaliação).", "referencia": "Cláusula 4.9.1", "fonte": "Ambos"}, {"id": 15, "categoria": "Níveis e certificação", "pergunta": "Em algumas circunstâncias, por até quanto tempo um certificado pode ficar válido graças à revalidação antecipada?", "opcoes": ["Até 3 anos e meio", "Até 4 anos", "Nunca passa de 3 anos", "Até 3 anos e 2 meses"], "correta": 0, "explicacao": "A revalidação antecipada pode fazer o certificado valer até 3 anos e meio.", "referencia": "Cláusula 4.9.1 Nota", "fonte": "Ambos"}, {"id": 16, "categoria": "Níveis e certificação", "pergunta": "Qual a experiência mínima exigida para fazer upgrade de nível?", "opcoes": ["24 meses e 1.000 horas", "12 meses e 1.000 horas registradas no logbook", "12 meses e 500 horas", "6 meses e 500 horas"], "correta": 1, "explicacao": "O upgrade exige 1 ano de experiência e 1.000 horas de trabalho registradas e assinadas no logbook.", "referencia": "Cláusula 4.3.3", "fonte": "Ambos"}, {"id": 17, "categoria": "Níveis e certificação", "pergunta": "Um técnico fez a avaliação Nível 1 em 1º de abril de 2023. Qual a data mais cedo possível para a avaliação de Nível 2?", "opcoes": ["1º de abril de 2024", "1º de abril de 2025", "1º de outubro de 2023", "2 de abril de 2024"], "correta": 3, "explicacao": "'1 ano de experiência' significa a data um ano e um dia após a avaliação anterior.", "referencia": "Cláusula 4.3.3 Nota", "fonte": "TACS 2023 (v006)"}, {"id": 18, "categoria": "Níveis e certificação", "pergunta": "Quem supervisiona o trabalho de um técnico Nível 1?", "opcoes": ["Um técnico Nível 2", "O avaliador IRATA", "Um supervisor de segurança de acesso por corda Nível 3", "O próprio técnico, após 1.000 horas"], "correta": 2, "explicacao": "Níveis 1 e 2 trabalham sob supervisão de um Nível 3.", "referencia": "Cláusula 3.1.1", "fonte": "Ambos"}, {"id": 19, "categoria": "Níveis e certificação", "pergunta": "Qual destas capacidades é esperada de um técnico Nível 1?", "opcoes": ["Planejar resgates complexos em equipe", "Montar re-ancoragens e linhas tensionadas", "Montar sistemas de transporte", "Realizar um resgate simples em descida"], "correta": 3, "explicacao": "O Nível 1 faz resgate simples em descida e auxilia em operações de resgate.", "referencia": "Cláusula 3.1.1 d)", "fonte": "Ambos"}, {"id": 20, "categoria": "Níveis e certificação", "pergunta": "Qual destas capacidades caracteriza o Nível 2?", "opcoes": ["Montar e implementar sistemas de transporte", "Ter certificado de primeiros socorros obrigatório", "Ser responsável pelas declarações de método", "Ser supervisor de segurança"], "correta": 0, "explicacao": "O Nível 2 faz amarrações mais complexas (re-ancoragens, desvios, cordas tensionadas), resgates variados e sistemas de transporte.", "referencia": "Cláusula 3.1.2", "fonte": "Ambos"}, {"id": 21, "categoria": "Níveis e certificação", "pergunta": "Qual requisito é exclusivo do Nível 3 entre os níveis técnicos?", "opcoes": ["Possuir certificado de primeiros socorros adequado e atual", "Fazer verificação pré-uso do próprio equipamento", "Ter pelo menos 18 anos", "Ter logbook"], "correta": 0, "explicacao": "O Nível 3 deve ter certificado de primeiros socorros válido.", "referencia": "Cláusula 3.1.3 e)", "fonte": "Ambos"}, {"id": 22, "categoria": "Níveis e certificação", "pergunta": "Enquanto está em treinamento para o Nível 1, como a pessoa é chamada?", "opcoes": ["Aluno (trainee)", "Assistente", "Técnico Nível 0", "Candidato certificado"], "correta": 0, "explicacao": "Durante o treinamento para Nível 1, a pessoa é considerada aluno/trainee.", "referencia": "Cláusula 3.1.1 Nota", "fonte": "Ambos"}, {"id": 23, "categoria": "Níveis e certificação", "pergunta": "Um técnico de acesso por corda muda de empregador. O que acontece com a certificação?", "opcoes": ["Precisa ser reavaliado", "Perde a validade em 60 dias", "O certificado é transferido mediante taxa", "Nada; o certificado é emitido em nome do técnico"], "correta": 3, "explicacao": "O certificado é do técnico, não do empregador, independentemente de quem pagou o curso.", "referencia": "Cláusula 4.9.4", "fonte": "Ambos"}, {"id": 24, "categoria": "Níveis e certificação", "pergunta": "Quais circunstâncias podem levar a IRATA a retirar a certificação antes do vencimento?", "opcoes": ["Ficar 90 dias sem trabalhar", "Trabalhar em outro país", "Desrespeito à segurança, falsificação de informações ou abuso da certificação", "Mudança de empregador"], "correta": 2, "explicacao": "Em circunstâncias excepcionais a IRATA pode retirar a certificação, como falta de consideração com a segurança e falsificação.", "referencia": "Cláusula 4.9.3", "fonte": "Ambos"}, {"id": 25, "categoria": "Níveis e certificação", "pergunta": "Após a data de expiração do certificado, o técnico:", "opcoes": ["Pode trabalhar só como Nível 1", "Não está mais certificado para realizar operações de acesso por corda", "Tem 60 dias de tolerância para trabalhar", "Pode trabalhar se tiver logbook atualizado"], "correta": 1, "explicacao": "Depois de expirado, o técnico não é mais certificado para operar.", "referencia": "Cláusula 4.9.2", "fonte": "Ambos"}, {"id": 26, "categoria": "Níveis e certificação", "pergunta": "Candidatos com qualificação de acesso por corda obtida fora do sistema IRATA podem:", "opcoes": ["Trabalhar como IRATA sem avaliação", "Nunca entrar no esquema IRATA", "Ser elegíveis para conversão para a certificação IRATA", "Pular direto para o Nível 3"], "correta": 2, "explicacao": "Os requisitos de conversão estão disponíveis nas empresas membro de treinamento.", "referencia": "Cláusula 4.5", "fonte": "Ambos"}, {"id": 27, "categoria": "Treinamento e avaliação", "pergunta": "Qual a carga mínima de um programa de treinamento IRATA?", "opcoes": ["30 horas em 3 dias", "40 horas em 5 dias", "20 horas em 3 dias", "Pelo menos 30 horas em no mínimo 4 dias"], "correta": 3, "explicacao": "O programa deve ter ao menos 30 horas em um mínimo de 4 dias, específicos do nível do curso.", "referencia": "Cláusula 7.3.2", "fonte": "Ambos"}, {"id": 28, "categoria": "Treinamento e avaliação", "pergunta": "A avaliação IRATA pode acontecer no mesmo dia do treinamento?", "opcoes": ["Sim, no último dia", "Sim, para Nível 1", "Não, deve ser em uma data separada do treinamento", "Sim, se o avaliador concordar"], "correta": 2, "explicacao": "A avaliação deve ser em data de calendário separada e independente das atividades de treinamento.", "referencia": "Cláusula 7.3.2", "fonte": "Ambos"}, {"id": 29, "categoria": "Treinamento e avaliação", "pergunta": "Em quantos dias o treinamento mínimo e a avaliação devem ser concluídos, contando do primeiro dia de treinamento?", "opcoes": ["180 dias", "30 dias", "60 dias", "90 dias"], "correta": 2, "explicacao": "Passado esse prazo, o candidato precisa fazer um novo curso de no mínimo 4 dias.", "referencia": "Cláusula 4.4.4 / 7.3.3", "fonte": "TACS 2023 (v006)"}, {"id": 30, "categoria": "Treinamento e avaliação", "pergunta": "Qual a proporção máxima de candidatos por instrutor citada em 4.4.2 (apenas um instrutor Nível 3)?", "opcoes": ["Seis para um", "Quatro para um", "Oito para um", "Doze para um"], "correta": 0, "explicacao": "A proporção máxima com um instrutor Nível 3 é de seis candidatos.", "referencia": "Cláusula 4.4.2", "fonte": "Ambos"}, {"id": 31, "categoria": "Treinamento e avaliação", "pergunta": "Quem pode ser assistente do instrutor durante o treinamento?", "opcoes": ["Apenas outro Nível 3", "Um técnico IRATA qualificado no mesmo nível ou superior ao dos alunos", "Um aluno de outra turma", "Qualquer pessoa com experiência em altura"], "correta": 1, "explicacao": "O assistente deve ser técnico IRATA no mesmo nível ou acima dos alunos.", "referencia": "Cláusula 4.4.3", "fonte": "Ambos"}, {"id": 32, "categoria": "Treinamento e avaliação", "pergunta": "Um técnico Nível 3 (não instrutor) sozinho pode treinar até quantos candidatos?", "opcoes": ["4", "8", "6", "2"], "correta": 0, "explicacao": "O técnico Nível 3 pode ter responsabilidade exclusiva por até quatro candidatos de qualquer nível.", "referencia": "Cláusula 7.4.2", "fonte": "Ambos"}, {"id": 33, "categoria": "Treinamento e avaliação", "pergunta": "Um instrutor Nível 3 sozinho pode treinar até quantos candidatos?", "opcoes": ["6", "4", "8", "12"], "correta": 0, "explicacao": "O instrutor Nível 3 pode ter responsabilidade exclusiva por até seis candidatos.", "referencia": "Cláusula 7.4.3", "fonte": "Ambos"}, {"id": 34, "categoria": "Treinamento e avaliação", "pergunta": "Um instrutor Nível 3 com um assistente Nível 2 pode treinar até quantos candidatos?", "opcoes": ["8, de qualquer nível", "10, sendo pelo menos 2 de Nível 1", "8, sendo pelo menos 2 de Nível 1", "6, de qualquer nível"], "correta": 2, "explicacao": "O assistente Nível 2 permite até dois candidatos adicionais, que precisam ser de Nível 1.", "referencia": "Cláusula 7.4.6 d)", "fonte": "Ambos"}, {"id": 35, "categoria": "Treinamento e avaliação", "pergunta": "Dois instrutores Nível 3 podem treinar até quantos candidatos?", "opcoes": ["8", "10", "12", "16"], "correta": 2, "explicacao": "Dois instrutores Nível 3 podem treinar até doze candidatos de qualquer nível.", "referencia": "Cláusula 7.4.6 f)", "fonte": "Ambos"}, {"id": 36, "categoria": "Treinamento e avaliação", "pergunta": "Dois técnicos Nível 3 (não instrutores) podem treinar até quantos candidatos?", "opcoes": ["6", "12", "4", "8"], "correta": 3, "explicacao": "Dois técnicos Nível 3 podem treinar até oito candidatos de qualquer nível.", "referencia": "Cláusula 7.4.6 e)", "fonte": "Ambos"}, {"id": 37, "categoria": "Treinamento e avaliação", "pergunta": "Um técnico Nível 3 com um assistente Nível 1 pode treinar até quantos candidatos?", "opcoes": ["5", "4", "6", "8"], "correta": 1, "explicacao": "O assistente Nível 1 não permite candidatos adicionais acima do máximo.", "referencia": "Cláusula 7.4.5 / 7.4.6 a)", "fonte": "Ambos"}, {"id": 38, "categoria": "Treinamento e avaliação", "pergunta": "Quando devem ser usadas proporções menores de candidatos por treinador?", "opcoes": ["Com níveis mistos, dificuldades de idioma ou treinadores/assistentes inexperientes", "Somente em cursos de Nível 3", "Nunca; as proporções são fixas", "Somente quando chove"], "correta": 0, "explicacao": "As proporções são máximas e só recomendadas em condições ideais.", "referencia": "Cláusula 7.4.7", "fonte": "Ambos"}, {"id": 39, "categoria": "Treinamento e avaliação", "pergunta": "A avaliação IRATA deve ser feita por um avaliador que seja:", "opcoes": ["Funcionário da empresa de treinamento", "Independente do candidato, do empregador e da organização de treinamento", "Indicado pelo empregador do candidato", "O próprio instrutor do curso"], "correta": 1, "explicacao": "A independência do avaliador é obrigatória.", "referencia": "Cláusula 4.6.3 / 9.1.4", "fonte": "Ambos"}, {"id": 40, "categoria": "Treinamento e avaliação", "pergunta": "O avaliador pode exigir tarefas fora do programa do nível avaliado?", "opcoes": ["Sim, para Nível 3", "Sim, se forem mais fáceis", "Sim, para testar o candidato", "Não"], "correta": 3, "explicacao": "O avaliador não deve exigir tarefas fora do programa relevante.", "referencia": "Cláusula 4.6.2 / 9.1.2", "fonte": "Ambos"}, {"id": 41, "categoria": "Treinamento e avaliação", "pergunta": "Quais são os resultados gerais possíveis de uma avaliação?", "opcoes": ["Apto, inapto ou em observação", "Aprovado, reprovado ou pendente", "Aprovado ou reprovado", "Notas de 0 a 10"], "correta": 2, "explicacao": "Há dois resultados possíveis: aprovado ou reprovado.", "referencia": "Cláusula 4.6.8 / 9.3.3", "fonte": "Ambos"}, {"id": 42, "categoria": "Treinamento e avaliação", "pergunta": "Em quanto tempo a reavaliação deve ocorrer após a avaliação original?", "opcoes": ["Em até 90 dias", "Em até 30 dias", "Em até 60 dias", "Em até 1 ano"], "correta": 2, "explicacao": "Depois de 60 dias, o candidato precisa fazer um novo curso completo.", "referencia": "Cláusula 4.7.2", "fonte": "Ambos"}, {"id": 43, "categoria": "Treinamento e avaliação", "pergunta": "O que o candidato deve apresentar ao fazer uma reavaliação?", "opcoes": ["Nada; basta se inscrever", "Um novo atestado médico", "Uma carta do empregador", "Uma cópia do Formulário de Avaliação do Técnico (FM-025) anterior"], "correta": 3, "explicacao": "Sem evidência do treinamento anterior, é preciso fazer um curso completo antes da reavaliação.", "referencia": "Cláusula 4.7.3", "fonte": "Ambos"}, {"id": 44, "categoria": "Treinamento e avaliação", "pergunta": "Durante a avaliação, o treinador pode ajudar o candidato?", "opcoes": ["Sim, explicando as tarefas", "Não, a menos que o avaliador instrua", "Sim, só em resgates", "Sim, sempre que o candidato pedir"], "correta": 1, "explicacao": "Treinadores não devem auxiliar os candidatos de forma alguma, salvo instrução do avaliador.", "referencia": "Cláusula 7.8.4 / 7.8.3", "fonte": "Ambos"}, {"id": 45, "categoria": "Treinamento e avaliação", "pergunta": "Por que a empresa de treinamento deve ter um técnico Nível 3 presente durante toda a avaliação?", "opcoes": ["Para ajudar os candidatos", "Para dar cobertura de resgate e suporte de primeiros socorros", "Para assinar os logbooks", "Para corrigir o exame teórico"], "correta": 1, "explicacao": "O Nível 3 presente deve conhecer bem o treinamento dado e fornecer cobertura de resgate.", "referencia": "Cláusula 7.8.3 / 7.8.2", "fonte": "Ambos"}, {"id": 46, "categoria": "Treinamento e avaliação", "pergunta": "Até quantos dias antes do vencimento a revalidação pode ser feita sem penalidade de tempo?", "opcoes": ["90 dias", "180 dias", "365 dias", "60 dias"], "correta": 1, "explicacao": "Nesse caso o novo certificado vale três anos a partir do vencimento do anterior.", "referencia": "Cláusula 4.10.2 / Figura 1", "fonte": "Ambos"}, {"id": 47, "categoria": "Treinamento e avaliação", "pergunta": "Se a revalidação é concluída dentro dos 180 dias antes do vencimento, a nova validade conta a partir de quando?", "opcoes": ["Da emissão do novo cartão", "Da data da avaliação", "Do primeiro dia do curso", "Da data de vencimento do certificado anterior"], "correta": 3, "explicacao": "O novo certificado tem três anos contados do vencimento do anterior.", "referencia": "Cláusula 4.10.2", "fonte": "Ambos"}, {"id": 48, "categoria": "Treinamento e avaliação", "pergunta": "Qual o treinamento mínimo exigido antes de uma avaliação de revalidação?", "opcoes": ["2 dias", "1 dia", "4 dias", "Nenhum, só a avaliação"], "correta": 2, "explicacao": "Todos os candidatos de revalidação devem completar no mínimo quatro dias de treinamento.", "referencia": "Cláusula 4.10.3", "fonte": "Ambos"}, {"id": 49, "categoria": "Treinamento e avaliação", "pergunta": "Após quanto tempo sem usar acesso por corda o técnico precisa de treinamento de reciclagem?", "opcoes": ["Mais de 3 anos", "Mais de 180 dias", "Mais de 30 dias", "Mais de 1 ano"], "correta": 1, "explicacao": "Acima de 180 dias sem acesso por corda, a reciclagem é necessária.", "referencia": "Cláusula 4.11.2", "fonte": "Ambos"}, {"id": 50, "categoria": "Treinamento e avaliação", "pergunta": "Qual destas afirmações sobre o treinamento de reciclagem está correta?", "opcoes": ["Pode ser feito por qualquer colega durante o trabalho", "Só pode ser feito pelo avaliador IRATA", "Substitui a revalidação a cada 3 anos", "Deve ser feito por um Nível 3 e não durante tarefas operacionais"], "correta": 3, "explicacao": "A reciclagem é feita por Nível 3, fora de tarefas operacionais, e pode exigir um curso completo.", "referencia": "Cláusula 4.11.2", "fonte": "Ambos"}, {"id": 51, "categoria": "Treinamento e avaliação", "pergunta": "Os três elementos da competência desenvolvidos no treinamento são:", "opcoes": ["Planejamento, equipamento e resgate", "Força, agilidade e coordenação", "Teoria, prática e logbook", "Conhecimento, competências (habilidades) e atitudes"], "correta": 3, "explicacao": "Conhecimento vem de aulas e estudo; habilidades da prática; atitudes da responsabilidade pessoal com a segurança.", "referencia": "Cláusula 6.1.1", "fonte": "Ambos"}, {"id": 52, "categoria": "Treinamento e avaliação", "pergunta": "Como as atitudes do candidato são avaliadas?", "opcoes": ["Por exame escrito", "Pelo número de horas no logbook", "Por entrevista com o empregador", "Pela observação do respeito do candidato pela prática segura"], "correta": 3, "explicacao": "Conhecimento é avaliado por exame/discussão, habilidades por demonstração e atitudes por observação.", "referencia": "Cláusula 6.1.2 c)", "fonte": "Ambos"}, {"id": 53, "categoria": "Treinamento e avaliação", "pergunta": "Qual o requisito mínimo de declaração de saúde do candidato?", "opcoes": ["Uma autodeclaração (Isenção de Responsabilidade do Candidato, FM-014)", "Nenhum", "Atestado de academia", "Exame médico completo obrigatório"], "correta": 0, "explicacao": "O mínimo é a autodeclaração; recomenda-se atestado médico para futuros funcionários.", "referencia": "Cláusula 4.2.3", "fonte": "Ambos"}, {"id": 54, "categoria": "Treinamento e avaliação", "pergunta": "Um candidato tem uma condição contraindicada, controlada com medicação. O que deve apresentar?", "opcoes": ["Um atestado médico assinado mostrando que pode trabalhar com acesso à medicação", "Uma autorização do avaliador", "Um laudo da IRATA", "Nada, basta declarar"], "correta": 0, "explicacao": "O atestado assinado deve mostrar que a condição não impede o trabalho, desde que tenha acesso à medicação.", "referencia": "Cláusula 4.2.5", "fonte": "Ambos"}, {"id": 55, "categoria": "Treinamento e avaliação", "pergunta": "A empresa membro de treinamento pode excluir um candidato do treinamento?", "opcoes": ["Só se ele reprovar", "Sim, se tiver dúvidas sobre saúde, condição física ou atitude de segurança", "Só com autorização da sede IRATA", "Não, nunca"], "correta": 1, "explicacao": "A empresa tem esse direito durante o treinamento.", "referencia": "Cláusula 4.1.4", "fonte": "Ambos"}, {"id": 56, "categoria": "Treinamento e avaliação", "pergunta": "Quando o técnico em upgrade ou revalidação deve entregar seu logbook à empresa de treinamento?", "opcoes": ["Antes do início do curso", "Não precisa entregar", "No dia da avaliação", "Após a avaliação"], "correta": 0, "explicacao": "Se perdeu o logbook, deve providenciar substituto emitido, preenchido e verificado antes do início do treinamento.", "referencia": "Cláusula 4.3.4", "fonte": "Ambos"}, {"id": 57, "categoria": "Treinamento e avaliação", "pergunta": "Quais acomodações são permitidas na avaliação?", "opcoes": ["Apenas para o exame teórico; nenhuma para a avaliação prática", "Para teórico e prático", "Apenas para a avaliação prática", "Nenhuma acomodação é permitida"], "correta": 0, "explicacao": "Por causa dos riscos do acesso por corda, não há acomodações nos requisitos da avaliação prática.", "referencia": "Cláusula 9.6", "fonte": "TACS 2023 (v006)"}, {"id": 58, "categoria": "Discrepâncias", "pergunta": "O que causa reprovação imediata na avaliação?", "opcoes": ["Duas discrepâncias menores", "Uma discrepância menor", "Demorar mais que o colega", "Uma discrepância maior ou três discrepâncias menores"], "correta": 3, "explicacao": "Uma maior ou a terceira menor encerram a avaliação com reprovação.", "referencia": "Cláusula 4.6.8 / 9.3.3", "fonte": "Ambos"}, {"id": 59, "categoria": "Discrepâncias", "pergunta": "O que é uma discrepância maior?", "opcoes": ["Um atraso pequeno na tarefa", "Esquecer o nome de um equipamento", "Qualquer erro de nó", "Um problema crítico de segurança que coloca o candidato ou outros em risco"], "correta": 3, "explicacao": "Uma discrepância maior constitui falha e encerra a avaliação.", "referencia": "Cláusula 2 / 9.3.3", "fonte": "Ambos"}, {"id": 60, "categoria": "Discrepâncias", "pergunta": "Um candidato terminou a avaliação com 2 discrepâncias menores. Qual o resultado?", "opcoes": ["Aprovado com restrição de nível", "Aprovado", "Reavaliação obrigatória", "Reprovado"], "correta": 1, "explicacao": "São necessárias 3 menores (ou 1 maior) para reprovar.", "referencia": "Cláusula 9.3.6", "fonte": "Ambos"}, {"id": 61, "categoria": "Discrepâncias", "pergunta": "Ficar 'sem capacete em altura' é classificado como:", "opcoes": ["Discrepância menor", "Apenas observação", "Não é avaliado", "Discrepância maior"], "correta": 3, "explicacao": "Está na lista não exaustiva de discrepâncias maiores.", "referencia": "Cláusula 9.7.4 g) / 9.6.3 g)", "fonte": "Ambos"}, {"id": 62, "categoria": "Discrepâncias", "pergunta": "A jugular (faixa de queixo) do capacete desabotoada é classificada como:", "opcoes": ["Não é avaliada", "Reprovação imediata", "Discrepância menor", "Discrepância maior"], "correta": 2, "explicacao": "Consta na lista de discrepâncias menores.", "referencia": "Cláusula 9.7.5 g) / 9.6.4 g)", "fonte": "Ambos"}, {"id": 63, "categoria": "Discrepâncias", "pergunta": "Ter apenas um ponto de fixação de segurança durante a suspensão é:", "opcoes": ["Discrepância menor", "Permitido para Nível 3", "Discrepância maior", "Permitido em descidas curtas"], "correta": 2, "explicacao": "Em suspensão, sempre são exigidos dois acessórios de segurança independentes.", "referencia": "Cláusula 9.7.4 a)", "fonte": "Ambos"}, {"id": 64, "categoria": "Discrepâncias", "pergunta": "Dispositivo descendente não travado (ou sem controle da corda de cauda) é:", "opcoes": ["Discrepância menor", "Discrepância maior", "Aceitável", "Reprovação imediata"], "correta": 0, "explicacao": "Consta na lista de discrepâncias menores.", "referencia": "Cláusula 9.7.5 a)", "fonte": "Ambos"}, {"id": 65, "categoria": "Discrepâncias", "pergunta": "Dispositivo descendente rosqueado incorretamente e usado dessa maneira é:", "opcoes": ["Aceitável se corrigido depois", "Discrepância maior", "Apenas observação", "Discrepância menor"], "correta": 1, "explicacao": "Consta na lista de discrepâncias maiores.", "referencia": "Cláusula 9.7.4 l)", "fonte": "Ambos"}, {"id": 66, "categoria": "Discrepâncias", "pergunta": "Dispositivo de backup (trava-queda) usado de cabeça para baixo é:", "opcoes": ["Aceitável em subida", "Discrepância menor", "Discrepância maior", "Não é avaliado"], "correta": 2, "explicacao": "Apoios ou outros dispositivos usados de cabeça para baixo são discrepância maior.", "referencia": "Cláusula 9.7.4 m)", "fonte": "Ambos"}, {"id": 67, "categoria": "Discrepâncias", "pergunta": "Um pequeno balanço fora de controle ao passar um desvio é:", "opcoes": ["Discrepância maior", "Aceitável", "Discrepância menor", "Reprovação imediata"], "correta": 2, "explicacao": "Pequeno balanço é menor; um balanço que possa ferir pessoas ou causar danos é maior.", "referencia": "Cláusula 6.6.8.2.4", "fonte": "Ambos"}, {"id": 68, "categoria": "Discrepâncias", "pergunta": "Um balanço que possa causar ferimentos ao pessoal ou danos ao equipamento é:", "opcoes": ["Apenas comentário no formulário", "Discrepância menor", "Aceitável se a vítima estiver segura", "Discrepância maior"], "correta": 3, "explicacao": "Esse tipo de balanço é classificado como discrepância maior.", "referencia": "Cláusula 6.6.10.2.5 / 9.7.4 q)", "fonte": "Ambos"}, {"id": 69, "categoria": "Discrepâncias", "pergunta": "Talabartes de posicionamento (cow's tails) posicionados acima do fator de queda 1 são:", "opcoes": ["Discrepância menor", "Obrigatórios em escalada", "Discrepância maior", "Aceitáveis"], "correta": 0, "explicacao": "Consta na lista de discrepâncias menores.", "referencia": "Cláusula 9.7.5 k)", "fonte": "Ambos"}, {"id": 70, "categoria": "Discrepâncias", "pergunta": "Má gestão do dispositivo de apoio (backup) é classificada como:", "opcoes": ["Sempre maior", "Discrepância menor (maior se crítica)", "Sempre aceitável", "Sempre menor, nunca maior"], "correta": 1, "explicacao": "A lista de menores indica que vira maior se for crítica.", "referencia": "Cláusula 9.7.5 j)", "fonte": "Ambos"}, {"id": 71, "categoria": "Discrepâncias", "pergunta": "Cordas emaranhadas durante a avaliação são classificadas como:", "opcoes": ["Aceitáveis", "Discrepância maior", "Motivo de encerramento", "Discrepância menor"], "correta": 3, "explicacao": "Emaranhados de cordas estão na lista de discrepâncias menores.", "referencia": "Cláusula 9.7.5 i)", "fonte": "Ambos"}, {"id": 72, "categoria": "Discrepâncias", "pergunta": "Uma descida descontrolada durante o resgate é:", "opcoes": ["Discrepância menor", "Não avaliada", "Discrepância maior", "Aceitável com manequim"], "correta": 2, "explicacao": "Consta na lista de discrepâncias maiores.", "referencia": "Cláusula 9.7.4 k)", "fonte": "Ambos"}, {"id": 73, "categoria": "Discrepâncias", "pergunta": "Escolha inadequada de medidas de proteção de corda é discrepância ___, enquanto proteção colocada incorretamente é ___.", "opcoes": ["maior / maior", "menor / menor", "maior / menor", "menor / maior"], "correta": 2, "explicacao": "Escolha inadequada é maior; colocação incorreta é menor.", "referencia": "Cláusula 9.7.4 j) / 9.7.5 d)", "fonte": "Ambos"}, {"id": 74, "categoria": "Discrepâncias", "pergunta": "Usar técnicas não convencionais ou não treinadas é:", "opcoes": ["Bônus de criatividade", "Discrepância menor", "Aceitável sempre", "Discrepância maior"], "correta": 1, "explicacao": "Consta na lista de discrepâncias menores.", "referencia": "Cláusula 9.7.5 n)", "fonte": "Ambos"}, {"id": 75, "categoria": "Discrepâncias", "pergunta": "Tempo excessivo para completar uma tarefa pode ser considerado:", "opcoes": ["Sempre menor", "Discrepância menor ou maior, dependendo das circunstâncias", "Nunca é discrepância", "Sempre maior"], "correta": 1, "explicacao": "Quando o tempo excessivo coloca o candidato ou a vítima em perigo, pode ser menor ou maior.", "referencia": "Cláusula 9.7.2 / 9.6.2", "fonte": "Ambos"}, {"id": 76, "categoria": "Discrepâncias", "pergunta": "Quando o avaliador deve informar o candidato sobre uma discrepância?", "opcoes": ["Nunca, apenas registra", "Só se o candidato perguntar", "Só no final da avaliação", "Quando ela ocorrer e quando for seguro fazê-lo, explicando o problema de segurança"], "correta": 3, "explicacao": "O avaliador explica os problemas de segurança no momento, quando seguro.", "referencia": "Cláusula 4.6.10 / 9.3.3", "fonte": "TACS 2023 (v006)"}, {"id": 77, "categoria": "Discrepâncias", "pergunta": "Qual destes NÃO é motivo para o avaliador encerrar a avaliação de um candidato?", "opcoes": ["Tornar-se abusivo ou ameaçador", "Violar as regras do exame", "Tornar-se fisicamente incapaz de continuar", "Ter cometido uma discrepância menor"], "correta": 3, "explicacao": "Uma única discrepância menor não encerra a avaliação.", "referencia": "Cláusula 9.9", "fonte": "TACS 2023 (v006)"}, {"id": 78, "categoria": "Discrepâncias", "pergunta": "O candidato pode encerrar a própria avaliação?", "opcoes": ["Não, nunca", "Sim, mas precisa justificar por escrito", "Só com autorização do instrutor", "Sim, a qualquer momento e sem precisar dar motivo"], "correta": 3, "explicacao": "O candidato tem esse direito em qualquer estágio.", "referencia": "Cláusula 9.9", "fonte": "TACS 2023 (v006)"}, {"id": 79, "categoria": "Discrepâncias", "pergunta": "Como cada seção do Formulário de Avaliação do Técnico (FM-025) é marcada?", "opcoes": ["P (aprovado), Dis (discrepância menor) ou Falha", "A, B, C ou D", "Nota de 0 a 10", "Verde, amarelo ou vermelho"], "correta": 0, "explicacao": "P = aprovado; Dis = discrepância; Falha = discrepância maior, terceira menor ou término.", "referencia": "Cláusula 9.3.2", "fonte": "TACS 2023 (v006)"}, {"id": 80, "categoria": "Exame teórico", "pergunta": "No TACS 2023, quem faz exame teórico formal na avaliação?", "opcoes": ["Apenas Nível 1", "Apenas candidatos de Nível 3", "Níveis 2 e 3", "Todos os níveis"], "correta": 1, "explicacao": "Níveis 1 e 2 demonstram conhecimento dos itens de 'Conscientização'; o exame teórico formal é do Nível 3.", "referencia": "Cláusula 4.6.6 / 9.5", "fonte": "TACS 2023 (v006)"}, {"id": 81, "categoria": "Exame teórico", "pergunta": "No TACS 2023, quantas questões teóricas o candidato Nível 3 deve responder?", "opcoes": ["30", "10", "50", "20"], "correta": 1, "explicacao": "O Nível 3 responde a 10 questões teóricas.", "referencia": "Cláusula 6.1.3.12", "fonte": "TACS 2023 (v006)"}, {"id": 82, "categoria": "Exame teórico", "pergunta": "No TACS 2023, qual nota no exame teórico de Nível 3 garante aprovação?", "opcoes": ["70% ou mais", "60% ou mais", "50% ou mais", "80% ou mais"], "correta": 0, "explicacao": "≥70% aprovado; de 50% a menos de 70% discrepância menor; abaixo de 50% discrepância maior.", "referencia": "Cláusula 9.5.2.4", "fonte": "TACS 2023 (v006)"}, {"id": 83, "categoria": "Exame teórico", "pergunta": "No TACS 2023, um candidato Nível 3 tirou 60% no exame teórico. O resultado é:", "opcoes": ["Discrepância menor", "Reprova direto", "Aprovado", "Discrepância maior"], "correta": 0, "explicacao": "Entre 50% e menos de 70% é discrepância menor.", "referencia": "Cláusula 9.5.2.4", "fonte": "TACS 2023 (v006)"}, {"id": 84, "categoria": "Exame teórico", "pergunta": "No TACS 2023, tirar menos de 50% no exame teórico de Nível 3 é:", "opcoes": ["Aprovado com ressalva", "Reavaliação só do teórico", "Discrepância maior", "Discrepância menor"], "correta": 2, "explicacao": "Abaixo de 50% é discrepância maior (falha).", "referencia": "Cláusula 9.5.2.4 / 9.7.4 r)", "fonte": "TACS 2023 (v006)"}, {"id": 85, "categoria": "Exame teórico", "pergunta": "No TACS 2023, quando devem ser feitos o exame teórico e a avaliação prática do Nível 3?", "opcoes": ["O teórico até 60 dias depois", "O teórico online antes do curso", "Na mesma data de calendário", "Em semanas diferentes"], "correta": 2, "explicacao": "O teórico pode ser feito primeiro, para permitir avaliação no nível inferior se for o caso.", "referencia": "Cláusula 9.5.2.2", "fonte": "TACS 2023 (v006)"}, {"id": 86, "categoria": "Exame teórico", "pergunta": "Se a plataforma de exame online da IRATA não puder ser acessada, o que é usado?", "opcoes": ["A avaliação é cancelada", "O exame é dispensado", "Um exame teórico em papel de contingência", "Uma prova oral"], "correta": 2, "explicacao": "Em circunstâncias excepcionais usa-se a prova em papel, corrigida pelo avaliador.", "referencia": "Cláusula 9.5.2.3", "fonte": "TACS 2023 (v006)"}, {"id": 87, "categoria": "Exame teórico", "pergunta": "No TACS 2021, quantas questões o candidato Nível 1 deve completar?", "opcoes": ["10", "20", "30", "15"], "correta": 1, "explicacao": "Na versão 2021, o Nível 1 completa 20 questões.", "referencia": "Cláusula 6.1.3.2 (2021)", "fonte": "TACS 2021 (v005)"}, {"id": 88, "categoria": "Exame teórico", "pergunta": "No TACS 2021, quantos acertos o Nível 1 precisa (de 20) para aprovação definitiva?", "opcoes": ["Pelo menos 10", "Pelo menos 18", "Pelo menos 12", "Pelo menos 15"], "correta": 3, "explicacao": "15+ aprovado; 10 a 14 discrepância menor; menos de 10 reprovação.", "referencia": "Cláusula 9.5.2 (2021)", "fonte": "TACS 2021 (v005)"}, {"id": 89, "categoria": "Exame teórico", "pergunta": "No TACS 2021, quantas questões o candidato Nível 2 deve completar?", "opcoes": ["40", "25", "30", "20"], "correta": 2, "explicacao": "Na versão 2021, o Nível 2 completa 30 questões de Nível 2.", "referencia": "Cláusula 6.1.3.6 (2021)", "fonte": "TACS 2021 (v005)"}, {"id": 90, "categoria": "Exame teórico", "pergunta": "No TACS 2021, quantos acertos o Nível 2 precisa (de 30) para aprovação?", "opcoes": ["Pelo menos 20", "Pelo menos 22", "Pelo menos 25", "Pelo menos 15"], "correta": 1, "explicacao": "22+ aprovado; 14 a 21 discrepância menor; menos de 14 reprovação.", "referencia": "Cláusula 9.5.3 (2021)", "fonte": "TACS 2021 (v005)"}, {"id": 91, "categoria": "Exame teórico", "pergunta": "No TACS 2021, como era o exame escrito do Nível 3?", "opcoes": ["Apenas exercício de planejamento", "20 questões de Nível 2 e 10 de Nível 3", "30 questões de Nível 3", "Apenas 10 questões de Nível 3"], "correta": 1, "explicacao": "Era preciso acertar pelo menos 15 das de Nível 2 e 7 das de Nível 3.", "referencia": "Cláusula 6.1.3.10 / 9.5.4 (2021)", "fonte": "TACS 2021 (v005)"}, {"id": 92, "categoria": "Exame teórico", "pergunta": "No TACS 2021, como era indicado o desempenho global de um candidato sem nenhuma discrepância (tempo aceitável)?", "opcoes": ["Inaceitável", "Bom", "Satisfatório", "Muito bom"], "correta": 3, "explicacao": "Todos começavam como 'muito bom'; uma menor descia para 'bom'; duas para 'satisfatório'; competência excepcional podia ganhar 'excelente'.", "referencia": "Cláusula 9.3.6 / 9.3.7 (2021)", "fonte": "TACS 2021 (v005)"}, {"id": 93, "categoria": "Exame teórico", "pergunta": "No TACS 2021, um candidato com duas discrepâncias menores recebia qual padrão?", "opcoes": ["Inaceitável", "Bom", "Satisfatório", "Muito bom"], "correta": 2, "explicacao": "Uma menor = bom; duas menores = satisfatório; uma maior ou três menores = reprovação.", "referencia": "Cláusula 9.3.7 (2021)", "fonte": "TACS 2021 (v005)"}, {"id": 94, "categoria": "Exame teórico", "pergunta": "Quais temas estão no exame teórico de Nível 3?", "opcoes": ["Avaliação de risco, método de acesso, pessoal, declaração de método, zonas de exclusão, emergência, primeiros socorros e equipamento", "Apenas legislação trabalhista", "Apenas logbook e taxas", "Apenas nós e manobras"], "correta": 0, "explicacao": "O exame cobre os itens de planejamento e gestão (6.2.3 a 6.2.9) e equipamento (6.3).", "referencia": "Cláusula 9.5.2.1", "fonte": "TACS 2023 (v006)"}, {"id": 95, "categoria": "Logbook", "pergunta": "Quem emite os logbooks?", "opcoes": ["A sede da IRATA", "O avaliador", "O empregador", "A empresa de treinamento"], "correta": 0, "explicacao": "Os logbooks são emitidos pela sede da IRATA e mantidos pelo técnico.", "referencia": "Cláusula 4.13.1", "fonte": "Ambos"}, {"id": 96, "categoria": "Logbook", "pergunta": "Qual destas pessoas NÃO pode assinar a verificação do logbook?", "opcoes": ["O gerente de acesso por corda da empresa", "Um colega técnico Nível 2 da equipe", "O Nível 3 que supervisionou diretamente o trabalho", "O gerente de projeto do local"], "correta": 1, "explicacao": "Só assinam: Nível 3 supervisor direto; diretor/gerente/autoridade técnica da empresa; gerente de projeto do local.", "referencia": "Cláusula 4.13.1", "fonte": "Ambos"}, {"id": 97, "categoria": "Logbook", "pergunta": "O número de série do logbook é:", "opcoes": ["Igual ao número do certificado", "O CPF do técnico", "Igual ao número IRATA do técnico", "Diferente do número IRATA do técnico"], "correta": 3, "explicacao": "Cada logbook tem número de série exclusivo, diferente do número IRATA.", "referencia": "Cláusula 4.13.2", "fonte": "Ambos"}, {"id": 98, "categoria": "Logbook", "pergunta": "O trabalho deve ser registrado no logbook em períodos de, no máximo:", "opcoes": ["Um dia", "Três meses", "Um mês", "Duas semanas"], "correta": 3, "explicacao": "Sob 'Data', os períodos não podem passar de duas semanas.", "referencia": "Cláusula 4.14.1", "fonte": "Ambos"}, {"id": 99, "categoria": "Logbook", "pergunta": "Com que caneta as entradas do logbook devem ser feitas?", "opcoes": ["Caneta vermelha", "Lápis, para poder corrigir", "Esferográfica de tinta azul ou preta", "Qualquer cor"], "correta": 2, "explicacao": "As entradas devem ser legíveis, em esferográfica azul ou preta.", "referencia": "Cláusula 4.13.10", "fonte": "Ambos"}, {"id": 100, "categoria": "Logbook", "pergunta": "Horas acumuladas durante o treinamento de acesso por corda:", "opcoes": ["Não podem ser registradas", "Contam em dobro para upgrade", "Contam normalmente para upgrade", "Podem ser registradas, mas não contam para upgrade"], "correta": 3, "explicacao": "Horas de treinamento não contam como horas de trabalho para upgrade.", "referencia": "Cláusula 4.13.7", "fonte": "Ambos"}, {"id": 101, "categoria": "Logbook", "pergunta": "Horas trabalhando como instrutor ou assistente de acesso por corda:", "opcoes": ["Só contam para instrutor trainee", "Não contam para nada", "Contam como horas de trabalho para upgrade", "Contam só pela metade"], "correta": 2, "explicacao": "São consideradas horas de trabalho.", "referencia": "Cláusula 4.13.8", "fonte": "Ambos"}, {"id": 102, "categoria": "Logbook", "pergunta": "Horas registradas apenas com proteção contra queda ou restrição de trabalho:", "opcoes": ["Contam normalmente", "Podem ser registradas, mas não contam para upgrade", "Contam só para Nível 3", "Não podem ser registradas"], "correta": 1, "explicacao": "Apenas horas de acesso por corda contam para os requisitos de upgrade.", "referencia": "Cláusula 4.13.6", "fonte": "Ambos"}, {"id": 103, "categoria": "Logbook", "pergunta": "O que NÃO deve entrar nas 'Horas de Trabalho' do logbook?", "opcoes": ["Tempo amarrando e soltando cordas", "Pausas para refeição e espera por licenças", "Reuniões pré-trabalho", "Inspeção dos equipamentos"], "correta": 1, "explicacao": "Também não entra tempo parado por causa do clima; por isso as horas costumam ser menores que as pagas.", "referencia": "Cláusula 4.14.5", "fonte": "Ambos"}, {"id": 104, "categoria": "Logbook", "pergunta": "No exemplo da Figura 2, o total anterior era 2.300 horas e a página somou 148. Qual o total trabalhado?", "opcoes": ["2.548 horas", "2.448 horas", "2.300 horas", "2.348 horas"], "correta": 1, "explicacao": "2.300 + 148 = 2.448 horas.", "referencia": "Cláusula 4.14.9 / Figura 2", "fonte": "Ambos"}, {"id": 105, "categoria": "Logbook", "pergunta": "Quem deve assinar cada entrada no campo 'Assinatura do Supervisor'?", "opcoes": ["O próprio técnico", "Qualquer colega da equipe", "O cliente da obra", "O supervisor Nível 3, com nome, assinatura e número IRATA"], "correta": 3, "explicacao": "O Nível 3 registra nome em letra de forma, assinatura e número IRATA.", "referencia": "Cláusula 4.14.7", "fonte": "Ambos"}, {"id": 106, "categoria": "Logbook", "pergunta": "Como uma avaliação reprovada é registrada no logbook?", "opcoes": ["Riscando a página", "Com a palavra 'Falha' e a data na caixa 'Outras informações'", "Não é registrada", "Com uma etiqueta vermelha na capa"], "correta": 1, "explicacao": "O avaliador registra seu número IRATA e assinatura na caixa da organização de treinamento.", "referencia": "Cláusula 4.13.5", "fonte": "Ambos"}, {"id": 107, "categoria": "Logbook", "pergunta": "O que acontece com o uso fraudulento ou alteração do logbook?", "opcoes": ["Rebaixamento automático para Nível 1", "Apenas multa", "Pode resultar em suspensão ou retirada da certificação", "Nada, se for corrigido"], "correta": 2, "explicacao": "Fraude no logbook pode suspender ou retirar a certificação.", "referencia": "Cláusula 4.13.12", "fonte": "Ambos"}, {"id": 108, "categoria": "Logbook", "pergunta": "O técnico perdeu o logbook. O que deve fazer?", "opcoes": ["Esperar a próxima revalidação", "Contatar a IRATA imediatamente e obter referências confiáveis das horas perdidas", "Começar um caderno próprio", "Pedir para o avaliador refazer"], "correta": 1, "explicacao": "Manter uma cópia digitalizada facilita o preenchimento do substituto.", "referencia": "Cláusula 4.13.11", "fonte": "Ambos"}, {"id": 109, "categoria": "Logbook", "pergunta": "Quem é responsável pela precisão do logbook de um técnico Nível 3?", "opcoes": ["A sede da IRATA", "Somente o empregador", "O avaliador", "O próprio técnico Nível 3"], "correta": 3, "explicacao": "Sempre que possível, ele pode pedir ao empregador que assine.", "referencia": "Cláusula 4.13.9", "fonte": "Ambos"}, {"id": 110, "categoria": "Equipamento e montagem", "pergunta": "Qual o intervalo máximo entre inspeções detalhadas dos equipamentos?", "opcoes": ["3 meses", "24 meses", "6 meses", "12 meses"], "correta": 2, "explicacao": "Inspeções detalhadas por pessoa competente em intervalos não superiores a seis meses.", "referencia": "Cláusula 6.3.4.1", "fonte": "Ambos"}, {"id": 111, "categoria": "Equipamento e montagem", "pergunta": "Quais são os três tipos de inspeção de equipamento?", "opcoes": ["Fabricante, empresa e IRATA", "Diária, semanal e anual", "Pré-uso, detalhada e intermediária (eventual)", "Visual, tátil e funcional"], "correta": 2, "explicacao": "A intermediária ocorre após condições árduas ou eventos excepcionais.", "referencia": "Cláusula 6.3.2.1", "fonte": "Ambos"}, {"id": 112, "categoria": "Equipamento e montagem", "pergunta": "Quais fatores comuns podem deteriorar o equipamento de acesso por corda?", "opcoes": ["Desgaste, abrasão, temperaturas extremas, luz UV e produtos químicos", "Apenas umidade", "Apenas quedas", "Apenas o tempo de armazenamento"], "correta": 0, "explicacao": "Esses fatores podem reduzir resistência ou desempenho ao longo da vida útil.", "referencia": "Cláusula 6.3.2.1", "fonte": "Ambos"}, {"id": 113, "categoria": "Equipamento e montagem", "pergunta": "A verificação pré-uso do equipamento pessoal deve ser:", "opcoes": ["Apenas visual", "Funcional, visual e tátil", "Feita só pelo supervisor", "Feita uma vez por semana"], "correta": 1, "explicacao": "Todos os candidatos demonstram verificações funcionais, visuais e táteis.", "referencia": "Cláusula 6.3.3.2.1", "fonte": "Ambos"}, {"id": 114, "categoria": "Equipamento e montagem", "pergunta": "Qual destes nós NÃO está na lista mínima exigida no Nível 1?", "opcoes": ["Borboleta alpina", "Figura de nove", "Nó de barril (andaime)", "Nó Prusik"], "correta": 3, "explicacao": "A lista: figura de oito, duplo oito (coelho), figura de nove, borboleta alpina, barril e nó de parada (rolha).", "referencia": "Cláusula 6.4.3.2.2", "fonte": "Ambos"}, {"id": 115, "categoria": "Equipamento e montagem", "pergunta": "Como também é conhecido o nó 'dupla figura de oito em reentrância'?", "opcoes": ["Borboleta alpina", "Nó de rolha", "Nó de barril", "Nó 'coelho' (orelha de coelho)"], "correta": 3, "explicacao": "O TACS chama a dupla figura de oito de nó 'coelho'.", "referencia": "Cláusula 6.4.3.2.2 b)", "fonte": "Ambos"}, {"id": 116, "categoria": "Equipamento e montagem", "pergunta": "No mínimo, um sistema básico de ancoragem consiste em:", "opcoes": ["Uma corda com dois nós", "Uma corda e uma fita", "Duas cordas, cada uma com sua própria conexão de ancoragem", "Três cordas em uma ancoragem"], "correta": 2, "explicacao": "Sempre que possível, as duas linhas podem ser conectadas às duas ancoragens para mais segurança.", "referencia": "Cláusula 6.4.4.1", "fonte": "Ambos"}, {"id": 117, "categoria": "Equipamento e montagem", "pergunta": "Quais as três vantagens da ancoragem em Y?", "opcoes": ["Permite trabalhar com uma só corda", "Posicionamento preciso, compartilhamento de cargas e menor carga de impacto se uma ancoragem falhar", "Menos equipamento, mais rapidez e menor custo", "Maior ângulo, mais tensão e menos nós"], "correta": 1, "explicacao": "Essas vantagens valem quando a montagem parte de dois elementos estruturais ou parafusos separados.", "referencia": "Cláusula 6.4.5", "fonte": "Ambos"}, {"id": 118, "categoria": "Equipamento e montagem", "pergunta": "Todos os candidatos devem demonstrar uma pequena ancoragem em Y entre ancoragens a que distância?", "opcoes": ["Menos de três metros", "Mais de dois metros", "Menos de um metro", "Exatamente 1,5 m"], "correta": 2, "explicacao": "Níveis 2 e 3 também fazem Y entre pontos mais largos.", "referencia": "Cláusula 6.4.5", "fonte": "Ambos"}, {"id": 119, "categoria": "Equipamento e montagem", "pergunta": "Pela abordagem hierárquica de proteção de corda, o que vem primeiro?", "opcoes": ["Ignorar se for pequeno", "Fazer um desvio", "Colocar protetor de lona", "Remover o perigo"], "correta": 3, "explicacao": "Primeiro remover; depois evitar pela montagem; por último mitigar com proteção de corda.", "referencia": "Cláusula 6.4.6 / 6.4.5.2.4", "fonte": "Ambos"}, {"id": 120, "categoria": "Equipamento e montagem", "pergunta": "Para candidatos Nível 2, a re-ancoragem montada em altura deve ter deslocamento:", "opcoes": ["Exatamente 1 m", "Superior a 3 m", "Inferior a 1,5 m", "De qualquer distância"], "correta": 2, "explicacao": "Para Nível 3, o deslocamento pode ser de qualquer distância.", "referencia": "Cláusula 6.4.7 / 6.4.6.2.1", "fonte": "Ambos"}, {"id": 121, "categoria": "Equipamento e montagem", "pergunta": "Quando o desvio de ancoragem única é apropriado?", "opcoes": ["Para grandes ângulos", "Só quando sua falha não trouxer consequências sérias", "Para resgates complexos", "Sempre que houver aresta viva"], "correta": 1, "explicacao": "Para perigos sérios (aresta afiada, grande balanço) usa-se desvio de ancoragem dupla.", "referencia": "Cláusula 6.4.8.1 a)", "fonte": "Ambos"}, {"id": 122, "categoria": "Equipamento e montagem", "pergunta": "A montagem recuperável (salva corda) é normalmente apropriada para resgates?", "opcoes": ["Não", "Sim, em descidas curtas", "Sim, se for de Nível 3", "Sim, é a mais indicada"], "correta": 0, "explicacao": "É considerada equipamento temporário para acesso ou saída.", "referencia": "Cláusula 6.4.9 / 6.4.8", "fonte": "Ambos"}, {"id": 123, "categoria": "Equipamento e montagem", "pergunta": "O que é trabalho com linhas de retenção (restrição)?", "opcoes": ["Técnica para parar uma queda já iniciada", "Técnica que impede a pessoa de alcançar zonas com risco de queda", "Descida com dois descensores", "Transporte de vítima"], "correta": 1, "explicacao": "O usuário permanece apoiado pela estrutura, numa área segura.", "referencia": "Cláusula 6.4.10 / 6.4.9", "fonte": "Ambos"}, {"id": 124, "categoria": "Equipamento e montagem", "pergunta": "Ao montar um sistema temporário de trava-queda vertical, o que o avaliador verifica?", "opcoes": ["A cor da corda", "Se a corda é estática", "Distâncias de liberação (folga) e número de usuários permitido pelo fabricante", "Se há banco de conforto"], "correta": 2, "explicacao": "Esses pontos devem ser considerados pelo candidato.", "referencia": "Cláusula 6.4.11 / 6.4.10.2.3", "fonte": "Ambos"}, {"id": 125, "categoria": "Equipamento e montagem", "pergunta": "Em linhas tensionadas (tirolesa), as cordas devem estar sob:", "opcoes": ["Tensão variável a cada metro", "A maior tensão possível", "A menor tensão possível, porque grandes ângulos geram cargas altas nas ancoragens", "Nenhuma tensão"], "correta": 2, "explicacao": "Também se minimiza o comprimento dos talabartes de apoio para reduzir quedas e cargas de impacto.", "referencia": "Cláusula 6.4.11.2.2 (2023)", "fonte": "TACS 2023 (v006)"}, {"id": 126, "categoria": "Equipamento e montagem", "pergunta": "O assento de trabalho (banco de conforto) faz parte do sistema de proteção contra quedas?", "opcoes": ["Sim, substitui o arnês", "Sim, em descidas longas", "Normalmente não; serve só para conforto", "Sim, é ponto de fixação principal"], "correta": 2, "explicacao": "O assento visa apenas conforto adicional.", "referencia": "Cláusula 6.6.12 / 6.6.13", "fonte": "Ambos"}, {"id": 127, "categoria": "Equipamento e montagem", "pergunta": "Na verificação de colega (buddy check), o avaliador pode:", "opcoes": ["Fazer a verificação pelo candidato", "Introduzir falhas para o candidato identificar", "Ajudar o candidato a montar", "Dispensar a verificação"], "correta": 1, "explicacao": "O avaliador também pode iniciar com o equipamento desmontado.", "referencia": "Cláusula 6.3.5.2.6", "fonte": "Ambos"}, {"id": 128, "categoria": "Equipamento e montagem", "pergunta": "Durante uma inspeção de equipamento na avaliação, o candidato deve:", "opcoes": ["Testar com carga de 70 kg", "Apenas listar as marcas", "Identificar qualquer falha grave ou perigosa", "Consertar o equipamento"], "correta": 2, "explicacao": "Nível 3 também elabora relatório de inspeção de equipamento danificado.", "referencia": "Cláusula 9.7.3 / 6.3.4.2.2", "fonte": "Ambos"}, {"id": 129, "categoria": "Manobras e resgates", "pergunta": "Quantos acessórios de segurança independentes o técnico deve manter em suspensão?", "opcoes": ["Dois", "Três", "Um", "Quatro"], "correta": 0, "explicacao": "Em algumas situações (transferências longas, re-ancoragens amplas) podem ser necessários mais.", "referencia": "Cláusula 6.6.1", "fonte": "Ambos"}, {"id": 130, "categoria": "Manobras e resgates", "pergunta": "Qual destas NÃO é exceção à regra dos dois acessórios de segurança?", "opcoes": ["Usar redes antiqueda ou airbags", "Usar sistema de restrição de trabalho", "Estar em área segura", "Estar descendo uma distância curta"], "correta": 3, "explicacao": "As exceções são: área segura, restrição, retenção de queda e outros sistemas de proteção (redes, airbags).", "referencia": "Cláusula 6.6.1.2.1", "fonte": "Ambos"}, {"id": 131, "categoria": "Manobras e resgates", "pergunta": "Um dispositivo ascensor só é considerado ponto de fixação quando:", "opcoes": ["Está carregado estaticamente", "Está acima da cabeça", "Está na corda de segurança", "Tem laço de pé"], "correta": 0, "explicacao": "Por isso deve-se evitar cargas de impacto no equipamento de subida.", "referencia": "Cláusula 6.6.4.2.2", "fonte": "Ambos"}, {"id": 132, "categoria": "Manobras e resgates", "pergunta": "A subida em corda normalmente usa quais dispositivos?", "opcoes": ["Descensor e trava-queda", "Dois descensores", "Polia e mosquetão", "Ascensor de peito e ascensor de mão com laço de pé"], "correta": 3, "explicacao": "A subida é feita pelo uso alternado de dois ascensores.", "referencia": "Cláusula 6.6.4.1", "fonte": "Ambos"}, {"id": 133, "categoria": "Manobras e resgates", "pergunta": "De onde vêm os termos 'abseil' e 'rappel' citados no TACS?", "opcoes": ["'Abseil' do alemão e 'rappel' do francês", "Ambos do latim", "'Abseil' do francês e 'rappel' do alemão", "Ambos do inglês"], "correta": 0, "explicacao": "'Abseil' significa 'corda para baixo'.", "referencia": "Cláusula 6.6.3", "fonte": "Ambos"}, {"id": 134, "categoria": "Manobras e resgates", "pergunta": "Na descida usando ascensores, o que NÃO pode acontecer?", "opcoes": ["Usar o laço de pé", "Descer poucos metros", "Manter o backup alto", "Soltar os ascensores da corda"], "correta": 3, "explicacao": "É técnica de reposicionamento para distâncias curtas, sem remover os ascensores.", "referencia": "Cláusula 6.6.6", "fonte": "Ambos"}, {"id": 135, "categoria": "Manobras e resgates", "pergunta": "Na re-ancoragem que o Nível 1 deve passar, o deslocamento é:", "opcoes": ["Inferior a 1,5 m", "Superior a 1,5 m", "Qualquer distância", "Superior a 3 m"], "correta": 0, "explicacao": "Nível 1: re-ancoragem curta (<1,5 m); Níveis 2 e 3: longa (>1,5 m).", "referencia": "Cláusula Figura 3 / 6.6.10", "fonte": "Ambos"}, {"id": 136, "categoria": "Manobras e resgates", "pergunta": "Em uma transferência longa de corda a corda, quantos pontos de fixação podem ser necessários?", "opcoes": ["Dois", "Quatro", "Três", "Cinco"], "correta": 1, "explicacao": "Os treinadores destacam a necessidade de quatro pontos de fixação quando necessário, para evitar balanços.", "referencia": "Cláusula 6.6.9.2.2", "fonte": "Ambos"}, {"id": 137, "categoria": "Manobras e resgates", "pergunta": "Falhar em instalar backup adequado em um lado de uma transferência longa de corda a corda, com risco de grande balanço, é:", "opcoes": ["Discrepância menor", "Discrepância maior", "Aceitável", "Observação"], "correta": 1, "explicacao": "O avaliador deve considerar isso discrepância maior.", "referencia": "Cláusula 6.6.9.2.3", "fonte": "Ambos"}, {"id": 138, "categoria": "Manobras e resgates", "pergunta": "Nós usados para isolar uma parte danificada da corda devem ser considerados:", "opcoes": ["Acessório de segurança", "Solução permanente", "Medida temporária de emergência", "Ponto de ancoragem"], "correta": 2, "explicacao": "A corda danificada deve ser substituída o quanto antes; nós simples isolando dano não servem como acessório de segurança.", "referencia": "Cláusula 6.6.11.2.3", "fonte": "Ambos"}, {"id": 139, "categoria": "Manobras e resgates", "pergunta": "Qual nível deve demonstrar escalada com auxílio vertical?", "opcoes": ["Todos os níveis", "Apenas Nível 3", "Apenas Nível 1", "Níveis 2 e 3"], "correta": 3, "explicacao": "O Nível 1 demonstra todas as técnicas de escalada, exceto a vertical assistida.", "referencia": "Cláusula 6.1.3.3 / 6.7.3", "fonte": "Ambos"}, {"id": 140, "categoria": "Manobras e resgates", "pergunta": "Na escalada auxiliar horizontal, quantos talabartes no mínimo são necessários?", "opcoes": ["Quatro", "Três", "Dois", "Um"], "correta": 1, "explicacao": "Para manter dois dispositivos de segurança independentes o tempo todo, usa-se pelo menos três talabartes.", "referencia": "Cláusula 6.7.2.2.2", "fonte": "Ambos"}, {"id": 141, "categoria": "Manobras e resgates", "pergunta": "Uma escalada auxiliar horizontal adequada para avaliação cobre pelo menos:", "opcoes": ["5 m e duas obstruções separadas", "3 m e uma obstrução", "2 m e três obstruções", "10 m sem obstruções"], "correta": 0, "explicacao": "A vertical cobre pelo menos 3 m.", "referencia": "Cláusula 6.7.2.2.4", "fonte": "Ambos"}, {"id": 142, "categoria": "Manobras e resgates", "pergunta": "Os dois métodos amplos de escalada em estrutura são:", "opcoes": ["Tirolesa e transporte", "Escalada livre e escalada guiada", "Rapel e jumar", "Escalada de auxílio (talabartes de posicionamento) e escalada com equipamento antiqueda"], "correta": 3, "explicacao": "Às vezes os dois são combinados.", "referencia": "Cláusula 6.7.1.1.1", "fonte": "Ambos"}, {"id": 143, "categoria": "Manobras e resgates", "pergunta": "Quais dois resgates o candidato Nível 1 deve demonstrar?", "opcoes": ["Resgate em descida a partir de cordas separadas e rebaixamento com sistema pré-equipado", "Resgate em subida e transporte cruzado", "Resgate em equipe e passagem de nós", "Resgate com conexão curta e tirolesa"], "correta": 0, "explicacao": "São os dois resgates exigidos do Nível 1.", "referencia": "Cláusula 6.1.3.4 / 6.1.3.5", "fonte": "Ambos"}, {"id": 144, "categoria": "Manobras e resgates", "pergunta": "Quais são os dois tipos amplos de sistemas de resgate?", "opcoes": ["Pré-montado para resgate (rebaixamento/içamento) e resgate de intervenção", "Diurno e noturno", "Aéreo e terrestre", "Manual e motorizado"], "correta": 0, "explicacao": "Alguns planos de resgate combinam os dois.", "referencia": "Cláusula 6.5.1.1.2", "fonte": "Ambos"}, {"id": 145, "categoria": "Manobras e resgates", "pergunta": "Por que o resgate em modo de subida é extenuante?", "opcoes": ["Porque é feito sem backup", "Porque a corda é mais grossa", "Porque a vítima precisa ser levantada para desengatar os dentes do ascensor", "Porque exige três socorristas"], "correta": 2, "explicacao": "Por isso a viabilidade deve ser avaliada antes de entrar no plano de resgate.", "referencia": "Cláusula 6.8.3.1", "fonte": "Ambos"}, {"id": 146, "categoria": "Manobras e resgates", "pergunta": "Na passagem de desvio com vítima, qual tipo de desvio o Nível 3 usa?", "opcoes": ["Desvio de ancoragem única", "Desvio de ancoragem dupla", "Não passa desvio com vítima", "Desvio sem ancoragem"], "correta": 1, "explicacao": "Nível 2: desvio de ancoragem única; Nível 3: ancoragem dupla.", "referencia": "Cláusula 6.8.4.2", "fonte": "Ambos"}, {"id": 147, "categoria": "Manobras e resgates", "pergunta": "Na transferência de corda a corda com vítima (Níveis 2 e 3), as cordas ficam a mais de:", "opcoes": ["10 m", "3 m de distância", "1,5 m", "5 m"], "correta": 1, "explicacao": "O exercício pode começar em um conjunto de cordas, sem a vítima no meio da transferência.", "referencia": "Cláusula 6.8.5.2.1", "fonte": "Ambos"}, {"id": 148, "categoria": "Manobras e resgates", "pergunta": "Quem deve demonstrar o resgate de vítima suspensa no meio de uma transferência ampla ou re-ancoragem ampla?", "opcoes": ["Apenas Nível 2", "Apenas Nível 3", "Níveis 2 e 3", "Todos os níveis"], "correta": 1, "explicacao": "Transferência ampla > 3 m; re-ancoragem ampla > 1,5 m (loop).", "referencia": "Cláusula 6.8.7", "fonte": "Ambos"}, {"id": 149, "categoria": "Manobras e resgates", "pergunta": "No resgate de conexão curta (Nível 3), o que o socorrista NÃO deve usar?", "opcoes": ["Nenhum ponto de ancoragem mais alto", "Equipamento da vítima", "Corda própria", "Mosquetões"], "correta": 0, "explicacao": "A vítima fica presa diretamente ao ponto e não há ancoragens superiores.", "referencia": "Cláusula 6.9.3", "fonte": "Ambos"}, {"id": 150, "categoria": "Manobras e resgates", "pergunta": "Por que a pessoa que finge ser vítima inconsciente deve mover as pernas regularmente?", "opcoes": ["Para se proteger dos sintomas de intolerância à suspensão", "Para testar o arnês", "Para facilitar a avaliação", "Para ajudar o socorrista"], "correta": 0, "explicacao": "Manter o fluxo sanguíneo evita sintomas de intolerância à suspensão.", "referencia": "Cláusula 6.8.2 Nota / 6.2.9.2.3", "fonte": "Ambos"}, {"id": 151, "categoria": "Manobras e resgates", "pergunta": "O que pode acontecer com quem sofre intolerância à suspensão?", "opcoes": ["Pode chegar à inconsciência e eventualmente à morte", "Nada, se usar capacete", "Somente tontura passageira", "Apenas dores musculares leves"], "correta": 0, "explicacao": "É uma condição em que a pessoa suspensa no arnês apresenta sintomas que podem se agravar.", "referencia": "Cláusula 6.2.9.1.2", "fonte": "Ambos"}, {"id": 152, "categoria": "Manobras e resgates", "pergunta": "Durante resgates, a carga no equipamento:", "opcoes": ["É absorvida pela vítima", "Muitas vezes excede a de uma pessoa, reduzindo o fator de segurança", "Não muda", "É sempre menor que no trabalho normal"], "correta": 1, "explicacao": "Por isso é preciso gestão mais cuidadosa dos dispositivos para reduzir cargas dinâmicas.", "referencia": "Cláusula 6.5.1.2.2 / 6.8.1.1.2", "fonte": "Ambos"}, {"id": 153, "categoria": "Manobras e resgates", "pergunta": "Na gestão da vítima durante o resgate complexo, é boa prática:", "opcoes": ["Mantê-la na vertical, dar conforto e limitar o tempo imóvel em suspensão", "Deixá-la na horizontal o máximo possível", "Esperar o serviço de emergência sem agir", "Mantê-la imóvel para não atrapalhar"], "correta": 0, "explicacao": "Pode-se usar assento de trabalho ou maca como medida de conforto.", "referencia": "Cláusula 6.5.5.2.1 d)", "fonte": "Ambos"}, {"id": 154, "categoria": "Manobras e resgates", "pergunta": "No exercício de resgate complexo do Nível 3, quanto tempo o avaliador pode dar para planejar/montar e para executar?", "opcoes": ["2 horas e 1 hora", "10 min e 10 min", "30 min e 60 min", "45 a 60 min para planejar e montar; 15 a 30 min para executar"], "correta": 3, "explicacao": "O exercício também pode verificar o preenchimento do Formulário de Planejamento de Trabalho (HS-061).", "referencia": "Cláusula 6.5.5.2.4", "fonte": "Ambos"}, {"id": 155, "categoria": "Manobras e resgates", "pergunta": "Quantos exercícios de transporte (içamento) o candidato precisa demonstrar na avaliação?", "opcoes": ["Nenhum", "Dois", "Apenas um, a critério do avaliador", "Os três sistemas"], "correta": 2, "explicacao": "No treinamento, Níveis 2 e 3 montam os três sistemas de transporte, mas na avaliação basta um.", "referencia": "Cláusula 6.5.3.2.7", "fonte": "Ambos"}, {"id": 156, "categoria": "Área de treinamento", "pergunta": "Qual o peso mínimo dos manequins de resgate?", "opcoes": ["50 kg", "80 kg", "100 kg", "70 kg"], "correta": 3, "explicacao": "Massas para exercícios de içamento também devem ter pelo menos 70 kg (versão 2023).", "referencia": "Cláusula 7.7.15", "fonte": "Ambos"}, {"id": 157, "categoria": "Área de treinamento", "pergunta": "Qual a altura de trabalho mínima da área para subir e descer contra uma parede?", "opcoes": ["Pelo menos 3 m", "Pelo menos 6 m", "Pelo menos 10 m", "Pelo menos 4 m"], "correta": 1, "explicacao": "'Altura de trabalho' é a área acessível no treinamento, não a altura do prédio.", "referencia": "Cláusula 7.7.29", "fonte": "Ambos"}, {"id": 158, "categoria": "Área de treinamento", "pergunta": "Para a área em espaço livre, qual altura é recomendada e qual o mínimo?", "opcoes": ["Recomendado 5 m, mínimo 3 m", "Recomendado 7 m, mínimo 6 m", "Recomendado 10 m, mínimo 8 m", "Recomendado 6 m, mínimo 4 m"], "correta": 1, "explicacao": "Recomenda-se pelo menos 7 m, mas não pode ser menos de 6 m.", "referencia": "Cláusula 7.7.30", "fonte": "Ambos"}, {"id": 159, "categoria": "Área de treinamento", "pergunta": "A que altura mínima do solo as obstruções (re-ancoragens, desvios, transferências) podem ser instaladas?", "opcoes": ["3,5 m", "2 m", "1,5 m", "6 m"], "correta": 0, "explicacao": "Obstruções podem ser instaladas a pelo menos 3,5 m acima do solo.", "referencia": "Cláusula 7.7.31", "fonte": "Ambos"}, {"id": 160, "categoria": "Área de treinamento", "pergunta": "Qual altura mínima da área para escalada com talabartes antiqueda?", "opcoes": ["10 m", "7 m", "5 m", "3 m"], "correta": 2, "explicacao": "A estrutura (pilão, torre, treliça) deve permitir apoio em posição de trabalho.", "referencia": "Cláusula 7.7.34", "fonte": "Ambos"}, {"id": 161, "categoria": "Área de treinamento", "pergunta": "Quando a Lista de Verificação do Curso Pré-Treinamento (FM-006) deve obrigatoriamente ser atualizada?", "opcoes": ["Só na auditoria", "Nunca, é fixa", "Uma vez por ano", "Sempre que um novo treinador líder for usado"], "correta": 3, "explicacao": "Também quando houver mudança significativa nos recursos que altere o risco; deve ficar afixada na parede.", "referencia": "Cláusula 7.7.2", "fonte": "Ambos"}, {"id": 162, "categoria": "Área de treinamento", "pergunta": "Se a área de avaliação não atender aos critérios, o avaliador deve:", "opcoes": ["Não realizar a avaliação e enviar relatório ao Comitê de Treinamento", "Avaliar com menos candidatos", "Adiar só os resgates", "Avaliar mesmo assim"], "correta": 0, "explicacao": "O relatório vai com cópia da lista de verificação preenchida.", "referencia": "Cláusula 9.2.1", "fonte": "Ambos"}, {"id": 163, "categoria": "Área de treinamento", "pergunta": "Os treinamentos devem ser ministrados:", "opcoes": ["Em qualquer ambiente", "Sempre à noite", "Sempre ao ar livre", "Sem atividades conflitantes e sem ruído excessivo"], "correta": 3, "explicacao": "Também é preciso iluminação adequada e exclusão de terceiros.", "referencia": "Cláusula 7.7.9 a 7.7.11", "fonte": "Ambos"}, {"id": 164, "categoria": "Instrutores e avaliadores", "pergunta": "Quantos candidatos um avaliador pode avaliar, no máximo, por dia?", "opcoes": ["10", "12", "6", "8"], "correta": 3, "explicacao": "O avaliador não deve avaliar mais de oito candidatos em um dia de calendário.", "referencia": "Cláusula 9.1.7", "fonte": "Ambos"}, {"id": 165, "categoria": "Instrutores e avaliadores", "pergunta": "Um avaliador pode avaliar em dois locais de treinamento no mesmo dia?", "opcoes": ["Não", "Sim, se forem perto", "Sim, até 4 candidatos em cada", "Sim, com autorização da empresa"], "correta": 0, "explicacao": "Não deve avaliar em mais de um local por dia de calendário.", "referencia": "Cláusula 9.1.6", "fonte": "Ambos"}, {"id": 166, "categoria": "Instrutores e avaliadores", "pergunta": "Um avaliador pode registrar os candidatos que avaliou?", "opcoes": ["Não", "Sim, sempre", "Sim, se a empresa pedir", "Só os aprovados"], "correta": 0, "explicacao": "O registro só pode ser feito pela empresa membro que realizou o treinamento.", "referencia": "Cláusula 9.1.5 / 7.9.12", "fonte": "Ambos"}, {"id": 167, "categoria": "Instrutores e avaliadores", "pergunta": "O avaliador pode fazer avaliação IRATA em paralelo com avaliação de outro organismo?", "opcoes": ["Sim, se os candidatos concordarem", "Sim, para economizar tempo", "Não", "Sim, se forem só Nível 1"], "correta": 2, "explicacao": "Nenhuma avaliação múltipla dos mesmos técnicos durante a avaliação IRATA.", "referencia": "Cláusula 9.1.9", "fonte": "Ambos"}, {"id": 168, "categoria": "Instrutores e avaliadores", "pergunta": "Quantas horas de experiência ministrando cursos IRATA um instrutor trainee precisa para pedir status de instrutor?", "opcoes": ["1.000 horas", "400 horas", "200 horas", "100 horas"], "correta": 1, "explicacao": "Além disso: 30 candidatos aprovados (6 por nível), taxa ≥60% e 1 workshop por ano.", "referencia": "Cláusula 8.4.1 d)", "fonte": "Ambos"}, {"id": 169, "categoria": "Instrutores e avaliadores", "pergunta": "Quantos candidatos aprovados o instrutor trainee precisa ter treinado?", "opcoes": ["Pelo menos 30, com pelo menos 6 em cada nível", "Pelo menos 10 de qualquer nível", "Pelo menos 6 no total", "Pelo menos 60"], "correta": 0, "explicacao": "Contam só os candidatos treinados diretamente pelo trainee.", "referencia": "Cláusula 8.4.1 e)", "fonte": "Ambos"}, {"id": 170, "categoria": "Instrutores e avaliadores", "pergunta": "Qual a taxa geral de aprovação mínima exigida do instrutor trainee?", "opcoes": ["60%", "70%", "80%", "50%"], "correta": 0, "explicacao": "A taxa de aprovação geral não pode ser inferior a 60%.", "referencia": "Cláusula 8.4.1 f)", "fonte": "Ambos"}, {"id": 171, "categoria": "Instrutores e avaliadores", "pergunta": "No logbook do instrutor trainee, qual o máximo que pode ser registrado por curso?", "opcoes": ["Sem limite", "40 horas e 6 candidatos", "8 horas e 2 candidatos", "30 horas e 4 candidatos"], "correta": 3, "explicacao": "Horas de reciclagem podem ser registradas, mas não contam para o total.", "referencia": "Cláusula 8.5.2.3", "fonte": "Ambos"}, {"id": 172, "categoria": "Instrutores e avaliadores", "pergunta": "O 'ano civil' para os workshops de instrutor/avaliador vai de:", "opcoes": ["1º de abril a 31 de março", "1º de julho a 30 de junho", "1º de setembro a 31 de agosto", "1º de janeiro a 31 de dezembro"], "correta": 0, "explicacao": "É preciso participar de pelo menos um workshop nesse período.", "referencia": "Cláusula 8.5.2.1", "fonte": "Ambos"}, {"id": 173, "categoria": "Instrutores e avaliadores", "pergunta": "Um técnico Nível 1 pode se registrar como instrutor trainee?", "opcoes": ["Sim, normalmente", "Não, mas pode auxiliar um instrutor durante o curso", "Sim, se tiver primeiros socorros", "Sim, com 1.000 horas"], "correta": 1, "explicacao": "Nível 2 pode se registrar, mas não ensina tópicos de Nível 2 ou 3 até ser Nível 3.", "referencia": "Cláusula 8.2.4 / 8.2.3", "fonte": "Ambos"}, {"id": 174, "categoria": "Instrutores e avaliadores", "pergunta": "Com que frequência o status de instrutor IRATA deve ser revalidado?", "opcoes": ["Não precisa revalidar", "A cada 2 anos", "Anualmente", "A cada 3 anos"], "correta": 2, "explicacao": "Exige treinar pelo menos 6 candidatos aprovados e ir a 1 workshop por ano.", "referencia": "Cláusula 8.7.1", "fonte": "Ambos"}, {"id": 175, "categoria": "Instrutores e avaliadores", "pergunta": "Se o instrutor não cumprir os requisitos anuais, o que acontece?", "opcoes": ["Perde a certificação Nível 3", "Volta automaticamente ao status de instrutor trainee", "Paga multa e continua", "Vira avaliador"], "correta": 1, "explicacao": "Fica como trainee até cumprir os requisitos.", "referencia": "Cláusula 8.7.2", "fonte": "Ambos"}, {"id": 176, "categoria": "Instrutores e avaliadores", "pergunta": "Segundo o TACS 2021, há quanto tempo um Nível 3 deve ter certificação para ser considerado para avaliador?", "opcoes": ["Pelo menos 10 anos", "Pelo menos 1 ano", "Pelo menos 6 anos", "Pelo menos 3 anos"], "correta": 2, "explicacao": "Também precisa de primeiros socorros válido e passar por treinamento e avaliação adicionais.", "referencia": "Cláusula 9.7.1 (2021)", "fonte": "TACS 2021 (v005)"}, {"id": 177, "categoria": "Administração e registros", "pergunta": "Por quanto tempo o Formulário de Avaliação do Técnico (FM-025) vale como evidência do resultado?", "opcoes": ["60 dias", "90 dias", "30 dias", "1 ano"], "correta": 0, "explicacao": "Nesse período ele comprova o resultado até a emissão do certificado.", "referencia": "Cláusula 7.9.8 / 7.9.4", "fonte": "Ambos"}, {"id": 178, "categoria": "Administração e registros", "pergunta": "Por quanto tempo as empresas de treinamento devem guardar as evidências de treinamento e avaliação?", "opcoes": ["Um ano", "Dois anos", "Quatro anos", "Dez anos"], "correta": 2, "explicacao": "Incluem formulários de avaliação, isenção de responsabilidade e certificação de primeiros socorros do treinador.", "referencia": "Cláusula 7.10.3", "fonte": "Ambos"}, {"id": 179, "categoria": "Administração e registros", "pergunta": "Qual o tamanho exigido para a foto digital do candidato?", "opcoes": ["600 x 800 pixels, em JPEG", "300 pixels de largura por 400 de altura, em JPEG", "400 x 300 pixels, em PNG", "Qualquer tamanho"], "correta": 1, "explicacao": "Só cabeça e ombros, sem marcas de empresas.", "referencia": "Cláusula 7.9.2 / 7.9.6", "fonte": "Ambos"}, {"id": 180, "categoria": "Administração e registros", "pergunta": "Bonés ou coberturas de cabeça na foto do candidato são permitidos?", "opcoes": ["Não, nunca", "Só por motivos religiosos, com o rosto todo visível", "Sim, sempre", "Só capacete da empresa"], "correta": 1, "explicacao": "Exceção apenas para uso religioso com características faciais claramente visíveis.", "referencia": "Cláusula 7.9.2 f)", "fonte": "Ambos"}, {"id": 181, "categoria": "Administração e registros", "pergunta": "No TACS 2023, com que antecedência a empresa deve inserir os dados e a foto do candidato no IOS?", "opcoes": ["No mínimo 48 horas antes da avaliação", "Até 30 dias depois", "24 horas antes", "No dia da avaliação"], "correta": 0, "explicacao": "Os dados vão no Formulário do Dia de Avaliação (ADF) do IOS.", "referencia": "Cláusula 7.9.1 / 7.9.2", "fonte": "TACS 2023 (v006)"}, {"id": 182, "categoria": "Administração e registros", "pergunta": "O período entre a avaliação e a emissão do certificado normalmente não passa de:", "opcoes": ["15 dias", "60 dias", "30 dias", "120 dias"], "correta": 1, "explicacao": "A documentação pode ser enviada em até 30 dias e o registro concluído em mais 30.", "referencia": "Cláusula 7.9.7 / 7.9.10", "fonte": "Ambos"}, {"id": 183, "categoria": "Administração e registros", "pergunta": "O nome do candidato registrado no IOS deve ser:", "opcoes": ["O nome da empresa", "Um apelido", "O nome legal, como no documento oficial com foto", "Qualquer nome escolhido"], "correta": 2, "explicacao": "Deve coincidir com a identificação emitida pelo governo.", "referencia": "Cláusula 7.9.11", "fonte": "TACS 2023 (v006)"}, {"id": 184, "categoria": "Administração e registros", "pergunta": "Qual formulário é usado para o planejamento de trabalho no Nível 3?", "opcoes": ["FM-014", "HS-061", "FM-025", "HS-019"], "correta": 1, "explicacao": "HS-061 é o Formulário de Planejamento de Trabalho; o candidato também pode usar formato próprio.", "referencia": "Cláusula 6.1.3.8", "fonte": "Ambos"}, {"id": 185, "categoria": "Administração e registros", "pergunta": "Qual é o formulário de Isenção de Responsabilidade do Candidato?", "opcoes": ["FM-014", "FM-006", "FM-025", "FM-294"], "correta": 0, "explicacao": "Exigido como autodeclaração de saúde.", "referencia": "Cláusula 4.2.3", "fonte": "Ambos"}, {"id": 186, "categoria": "Administração e registros", "pergunta": "Qual formulário o tradutor deve assinar quando for usado na avaliação?", "opcoes": ["FM-042", "Declaração do Tradutor (FM-294)", "HS-019", "FM-014"], "correta": 1, "explicacao": "O tradutor não pode treinar nem ajudar o candidato além de traduzir.", "referencia": "Cláusula 7.8.2 i) / 9.5.2.6", "fonte": "TACS 2023 (v006)"}, {"id": 187, "categoria": "Administração e registros", "pergunta": "Quem deve garantir que os certificados de primeiros socorros estejam adequados e atualizados nas tarefas?", "opcoes": ["Somente o avaliador", "Os técnicos Nível 1", "Somente a IRATA", "Os técnicos Nível 3 e as empresas empregadoras"], "correta": 3, "explicacao": "A responsabilidade é compartilhada entre Nível 3 e empregadores.", "referencia": "Cláusula 4.12", "fonte": "Ambos"}, {"id": 188, "categoria": "Resultado da avaliação", "pergunta": "Um candidato reprova em uma avaliação de UPGRADE. O que acontece com a certificação atual?", "opcoes": ["Fica suspensa por 60 dias", "É cancelada imediatamente", "É rebaixada para Nível 1", "Pode continuar válida até o vencimento"], "correta": 3, "explicacao": "Em upgrade, a certificação existente pode permanecer válida.", "referencia": "Cláusula 9.4.4", "fonte": "Ambos"}, {"id": 189, "categoria": "Resultado da avaliação", "pergunta": "Um candidato reprova em uma avaliação de REVALIDAÇÃO. O que acontece com a certificação atual?", "opcoes": ["Ganha 60 dias extras", "Não permanece válida", "É rebaixada automaticamente", "Continua válida até o vencimento"], "correta": 1, "explicacao": "Na revalidação reprovada, a certificação existente não continua válida.", "referencia": "Cláusula 9.4.3", "fonte": "Ambos"}, {"id": 190, "categoria": "Resultado da avaliação", "pergunta": "No TACS 2023, uma revalidação de Nível 2 ou 3 reprovada pela 3ª discrepância menor pode:", "opcoes": ["Continuar só no dia seguinte", "Nunca continuar", "Ser repetida no mesmo dia no mesmo nível", "Continuar no mesmo dia para revalidar no nível inferior, com no máximo 2 menores nos itens desse nível"], "correta": 3, "explicacao": "Itens já feitos e discrepâncias menores são transferidos, exceto as de itens só de conhecimento.", "referencia": "Cláusula 9.4.6", "fonte": "TACS 2023 (v006)"}, {"id": 191, "categoria": "Resultado da avaliação", "pergunta": "Uma revalidação reprovada por DISCREPÂNCIA MAIOR pode continuar no mesmo dia para nível inferior?", "opcoes": ["Sim, com autorização da empresa", "Sim, sempre", "Não", "Sim, se for Nível 3"], "correta": 2, "explicacao": "O candidato pode ser reavaliado no mesmo nível ou inferior em até 60 dias, sem treinamento adicional.", "referencia": "Cláusula 9.4.7 / 9.4.5", "fonte": "Ambos"}, {"id": 192, "categoria": "Resultado da avaliação", "pergunta": "Upgrade reprovado por discrepância maior ou 3ª menor: em quanto tempo pode haver reavaliação sem treinamento adicional?", "opcoes": ["Em até 60 dias", "Nunca sem novo curso", "Em até 30 dias", "Em até 180 dias"], "correta": 0, "explicacao": "A reavaliação pode ser no mesmo nível ou em nível inferior.", "referencia": "Cláusula 9.4.5", "fonte": "TACS 2023 (v006)"}, {"id": 193, "categoria": "Resultado da avaliação", "pergunta": "Quem deve assinar o registro da avaliação no logbook?", "opcoes": ["O avaliador", "O próprio candidato", "O instrutor", "O empregador"], "correta": 0, "explicacao": "O registro inclui data e resultado e é assinado pelo avaliador.", "referencia": "Cláusula 9.4.1", "fonte": "Ambos"}]}</script>
+
+  <script>
+// ===== Quiz TACS IRATA =====
+// Modos: Clássico, Contra o tempo, Sobrevivência e Revisar erros.
+// Lê as perguntas de <script id="dados-perguntas"> (arquivo único) ou de perguntas.json.
+
+const $ = (id) => document.getElementById(id);
+const LETRAS = ["A", "B", "C", "D"];
+const ARMAZEM = "quizTacs.v2";
+
+const MODOS = {
+  classico: { nome: "Clássico" },
+  tempo: { nome: "Contra o tempo" },
+  sobrevivencia: { nome: "Sobrevivência" },
+  revisao: { nome: "Revisar erros" },
+};
+
+// ---------- dados salvos ----------
+const salvo = carregarSalvo();
+function carregarSalvo() {
+  const padrao = { cfg: { qtd: 20, tempo: 90, vidas: 3 }, recordes: { classico: null, tempo: {}, sobrevivencia: {} }, erros: [] };
+  try {
+    const s = JSON.parse(localStorage.getItem(ARMAZEM));
+    if (!s) return padrao;
+    return { cfg: { ...padrao.cfg, ...s.cfg }, recordes: { ...padrao.recordes, ...s.recordes }, erros: s.erros || [] };
+  } catch { return padrao; }
+}
+function gravar() {
+  try { localStorage.setItem(ARMAZEM, JSON.stringify(salvo)); } catch { /* sem armazenamento: segue sem salvar */ }
+}
+
+// ---------- estado da partida ----------
+const jogo = {
+  banco: [], modo: null, fila: [], indice: 0, atual: null,
+  acertos: 0, respondidas: 0, combo: 0, melhorCombo: 0, vidas: 0,
+  erros: [], fimEm: 0, raf: 0, espera: 0, total: 0, rodando: false,
+};
+
+// ---------- utilidades ----------
+function embaralhar(lista) {
+  const a = [...lista];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function prepararAlternativas(q) {
+  const ordem = embaralhar(q.opcoes.map((_, i) => i));
+  return { ...q, opcoes: ordem.map((i) => q.opcoes[i]), correta: ordem.indexOf(q.correta) };
+}
+function mostrarTela(id) {
+  document.querySelectorAll(".tela").forEach((t) => t.classList.toggle("ativa", t.id === id));
+  const noJogo = id !== "telaInicio";
+  $("btnSair").hidden = !noJogo;
+  $("topoTitulo").textContent = noJogo && jogo.modo ? MODOS[jogo.modo].nome : "Quiz TACS";
+  window.scrollTo(0, 0);
+}
+const formatarTempo = (s) => (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : String(s));
+const rotuloTempo = (s) => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s} segundos`);
+
+// ---------- carregamento ----------
+async function carregarPerguntas() {
+  const inline = document.getElementById("dados-perguntas");
+  if (inline) return JSON.parse(inline.textContent);
+  const resp = await fetch("perguntas.json");
+  if (!resp.ok) throw new Error("HTTP " + resp.status);
+  return resp.json();
+}
+function iniciarComDados(dados) {
+  jogo.banco = dados.perguntas || [];
+  const ids = new Set(jogo.banco.map((q) => q.id));
+  salvo.erros = salvo.erros.filter((id) => ids.has(id));
+  salvo.cfg.qtd = Math.min(salvo.cfg.qtd, jogo.banco.length);
+  $("infoBanco").textContent = jogo.banco.length;
+  $("erroCarga").hidden = true;
+  [$("qtdRange"), $("qtdNumero")].forEach((el) => (el.max = jogo.banco.length));
+  atualizarMenu();
+}
+
+// ---------- menu ----------
+function atualizarMenu() {
+  const { cfg, recordes, erros } = salvo;
+  const pronto = jogo.banco.length > 0;
+  document.querySelectorAll(".modo").forEach((b) => (b.disabled = !pronto));
+
+  $("descClassico").textContent = `${cfg.qtd} perguntas, com explicação depois de cada uma`;
+  $("descTempo").textContent = `Acerte o máximo que puder em ${rotuloTempo(cfg.tempo)}`;
+  $("descSobrevivencia").textContent =
+    cfg.vidas === 1 ? "Vá até errar a primeira" : `Vá até errar ${cfg.vidas} vezes`;
+
+  const rec = (valor, legenda) => (valor == null ? "" : `${valor}<small>${legenda}</small>`);
+  $("recClassico").innerHTML = rec(recordes.classico != null ? `${recordes.classico}%` : null, "recorde");
+  $("recTempo").innerHTML = rec(recordes.tempo[cfg.tempo], `recorde em ${rotuloTempo(cfg.tempo)}`);
+  $("recSobrevivencia").innerHTML = rec(recordes.sobrevivencia[cfg.vidas], cfg.vidas === 1 ? "recorde com 1 vida" : `recorde com ${cfg.vidas} vidas`);
+
+  const n = erros.length;
+  $("modoRevisao").disabled = !pronto || n === 0;
+  $("descRevisao").textContent = n === 0
+    ? "Nenhum erro guardado. As perguntas que você errar aparecem aqui."
+    : "Refaça as perguntas que você errou. Acertou, sai da lista.";
+  $("recRevisao").innerHTML = n ? rec(n, n === 1 ? "guardada" : "guardadas") : "";
+}
+
+// ---------- partida ----------
+function iniciar(modo) {
+  pararRelogio();
+  clearTimeout(jogo.espera);
+  Object.assign(jogo, {
+    modo, indice: 0, acertos: 0, respondidas: 0, combo: 0, melhorCombo: 0,
+    erros: [], vidas: salvo.cfg.vidas, rodando: true,
+  });
+
+  if (modo === "classico") jogo.fila = embaralhar(jogo.banco).slice(0, salvo.cfg.qtd);
+  else if (modo === "revisao") jogo.fila = embaralhar(jogo.banco.filter((q) => salvo.erros.includes(q.id)));
+  else jogo.fila = embaralhar(jogo.banco);
+  jogo.total = jogo.fila.length;
+  if (!jogo.total) return voltarAoMenu();
+
+  const corda = document.querySelector(".corda");
+  corda.classList.toggle("tempo", modo === "tempo");
+  corda.classList.remove("alerta");
+  corda.hidden = modo === "sobrevivencia";
+  $("relogio").hidden = modo !== "tempo";
+  $("relogio").classList.remove("alerta");
+  $("hudVidas").hidden = modo !== "sobrevivencia";
+
+  mostrarTela("telaPergunta");
+  mostrarPergunta();
+  if (modo === "tempo") ligarRelogio(salvo.cfg.tempo);
+}
+
+function mostrarPergunta() {
+  if (jogo.indice >= jogo.fila.length) {
+    if (jogo.modo === "tempo") { jogo.fila = embaralhar(jogo.banco); jogo.indice = 0; }
+    else return terminar();
+  }
+  const q = (jogo.atual = prepararAlternativas(jogo.fila[jogo.indice]));
+
+  $("perguntaMeta").textContent = `${q.categoria} — ${q.fonte}`;
+  $("textoPergunta").textContent = q.pergunta;
+  const caixa = $("opcoes");
+  caixa.innerHTML = "";
+  q.opcoes.forEach((texto, i) => {
+    const b = document.createElement("button");
+    b.className = "opcao";
+    b.innerHTML = `<span class="letra">${LETRAS[i]}</span><span></span>`;
+    b.lastChild.textContent = texto;
+    b.addEventListener("click", () => responder(i));
+    caixa.appendChild(b);
+  });
+  $("feedback").hidden = true;
+  $("btnProxima").hidden = true;
+  atualizarHud();
+}
+
+function atualizarHud() {
+  const m = jogo.modo;
+  if (m === "classico" || m === "revisao") {
+    $("hudEsq").textContent = `${Math.min(jogo.indice + 1, jogo.total)} de ${jogo.total}`;
+    $("corda").style.width = `${(jogo.respondidas / jogo.total) * 100}%`;
+  } else if (m === "tempo") {
+    $("hudEsq").textContent = jogo.respondidas === 1 ? "1 respondida" : `${jogo.respondidas} respondidas`;
+  } else {
+    $("hudEsq").textContent = `Pergunta ${jogo.respondidas + 1}`;
+    $("hudVidas").innerHTML = Array.from({ length: salvo.cfg.vidas }, (_, i) =>
+      `<span class="vida ${i < jogo.vidas ? "cheia" : "perdida"}"></span>`).join("");
+    $("hudVidas").setAttribute("aria-label", `${jogo.vidas} vidas`);
+  }
+  $("hudPontos").textContent = jogo.acertos;
+  $("hudPontos").title = "Acertos";
+  const combo = $("hudCombo");
+  combo.hidden = jogo.combo < 3;
+  combo.textContent = `${jogo.combo} seguidas`;
+}
+
+function responder(escolhida) {
+  const q = jogo.atual;
+  const botoes = [...$("opcoes").children];
+  if (!jogo.rodando || botoes[0].disabled) return;
+
+  const acertou = escolhida === q.correta;
+  botoes.forEach((b, i) => {
+    b.disabled = true;
+    if (i === q.correta) b.classList.add("certa");
+    else if (i === escolhida) b.classList.add("errada", "treme");
+    else b.classList.add("apagada");
+  });
+
+  jogo.respondidas++;
+  if (acertou) {
+    jogo.acertos++;
+    jogo.combo++;
+    jogo.melhorCombo = Math.max(jogo.melhorCombo, jogo.combo);
+    if (jogo.modo === "revisao") salvo.erros = salvo.erros.filter((id) => id !== q.id);
+  } else {
+    jogo.combo = 0;
+    jogo.erros.push({ q, escolhida });
+    if (!salvo.erros.includes(q.id)) salvo.erros.push(q.id);
+    if (jogo.modo === "sobrevivencia") jogo.vidas--;
+    if (navigator.vibrate) navigator.vibrate(60);
+  }
+  gravar();
+  atualizarHud();
+  jogo.indice++;
+
+  // Contra o tempo: só um sinal rápido e segue sozinho
+  if (jogo.modo === "tempo") {
+    jogo.espera = setTimeout(() => jogo.rodando && mostrarPergunta(), acertou ? 450 : 1100);
+    return;
+  }
+
+  const fb = $("feedback");
+  fb.classList.toggle("erro", !acertou);
+  $("feedbackTitulo").textContent = acertou ? "Correto." : `Errado. A resposta certa é a ${LETRAS[q.correta]}.`;
+  $("feedbackTexto").textContent = q.explicacao;
+  $("feedbackRef").textContent = `${q.referencia} — ${q.fonte}`;
+  fb.hidden = false;
+
+  const acabou = (jogo.modo === "sobrevivencia" && jogo.vidas <= 0) ||
+    ((jogo.modo === "classico" || jogo.modo === "revisao") && jogo.indice >= jogo.total);
+  $("btnProxima").textContent = acabou ? "Ver resultado" : "Próxima pergunta";
+  $("btnProxima").dataset.fim = acabou ? "1" : "";
+  $("btnProxima").hidden = false;
+  $("btnProxima").focus({ preventScroll: true });
+}
+
+function avancar() {
+  if ($("btnProxima").dataset.fim) terminar();
+  else mostrarPergunta();
+}
+
+// ---------- cronômetro ----------
+function ligarRelogio(segundos) {
+  jogo.fimEm = performance.now() + segundos * 1000;
+  const total = segundos * 1000;
+  const passo = (agora) => {
+    const resta = Math.max(0, jogo.fimEm - agora);
+    $("corda").style.width = `${(resta / total) * 100}%`;
+    const s = Math.ceil(resta / 1000);
+    $("relogio").textContent = formatarTempo(s);
+    const alerta = resta <= 10000;
+    $("relogio").classList.toggle("alerta", alerta);
+    document.querySelector(".corda").classList.toggle("alerta", alerta);
+    if (resta <= 0) return terminar();
+    jogo.raf = requestAnimationFrame(passo);
+  };
+  jogo.raf = requestAnimationFrame(passo);
+}
+function pararRelogio() { cancelAnimationFrame(jogo.raf); }
+
+// ---------- fim ----------
+function terminar() {
+  if (!jogo.rodando) return;
+  jogo.rodando = false;
+  pararRelogio();
+  clearTimeout(jogo.espera);
+
+  const { modo, acertos, respondidas, melhorCombo, total } = jogo;
+  const r = salvo.recordes;
+  let numero = acertos, unidade = "acertos", msg = "", resumo = "", recorde = false;
+  const precisao = respondidas ? Math.round((acertos / respondidas) * 100) : 0;
+  const seq = melhorCombo > 1 ? ` Maior sequência: ${melhorCombo} seguidas.` : "";
+
+  if (modo === "classico") {
+    numero = Math.round((acertos / total) * 100);
+    unidade = "%";
+    msg = numero >= 70 ? "Aprovado" : numero >= 50 ? "Quase lá" : "Hora de revisar";
+    resumo = `Você acertou ${acertos} de ${total}. Na prova teórica do Nível 3, 70% aprova e de 50% a 69% conta como discrepância menor.${seq}`;
+    if (r.classico == null || numero > r.classico) { r.classico = numero; recorde = true; }
+  } else if (modo === "tempo") {
+    const t = salvo.cfg.tempo;
+    msg = acertos === 0 ? "O tempo acabou" : precisao >= 80 ? "Rápido e preciso" : "O tempo acabou";
+    resumo = `Em ${rotuloTempo(t)} você respondeu ${respondidas} e acertou ${acertos} (${precisao}% de precisão).${seq}`;
+    if (acertos > 0 && (r.tempo[t] == null || acertos > r.tempo[t])) { r.tempo[t] = acertos; recorde = true; }
+  } else if (modo === "sobrevivencia") {
+    const v = salvo.cfg.vidas;
+    const tudo = jogo.vidas > 0;
+    msg = tudo ? "Você respondeu o banco inteiro" : "Fim das vidas";
+    resumo = `Você acertou ${acertos} de ${respondidas} antes de ${tudo ? "acabarem as perguntas" : v === 1 ? "errar" : `errar ${v} vezes`}.${seq}`;
+    if (acertos > 0 && (r.sobrevivencia[v] == null || acertos > r.sobrevivencia[v])) { r.sobrevivencia[v] = acertos; recorde = true; }
+  } else {
+    unidade = `de ${total}`;
+    const resta = salvo.erros.length;
+    msg = resta === 0 ? "Lista de erros zerada" : "Revisão concluída";
+    resumo = `${acertos === 1 ? "1 pergunta saiu" : `${acertos} perguntas saíram`} da lista. ${resta === 0 ? "Não sobrou nenhuma." : resta === 1 ? "Ainda falta 1." : `Ainda faltam ${resta}.`}`;
+  }
+  gravar();
+
+  $("resModo").textContent = MODOS[modo].nome;
+  $("resNumero").textContent = numero;
+  $("resUnidade").textContent = unidade;
+  $("resRecorde").hidden = !recorde;
+  $("mensagemFinal").textContent = msg;
+  $("resumoFinal").textContent = resumo;
+  $("btnDeNovo").textContent = modo === "revisao" && salvo.erros.length === 0 ? "Jogar o clássico" : "Jogar de novo";
+
+  const lista = $("listaErros");
+  lista.innerHTML = "";
+  if (jogo.erros.length) {
+    const h = document.createElement("h3");
+    h.textContent = jogo.erros.length === 1 ? "A pergunta que você errou" : `As ${jogo.erros.length} perguntas que você errou`;
+    lista.appendChild(h);
+    jogo.erros.forEach(({ q, escolhida }) => {
+      const d = document.createElement("div");
+      d.className = "item-erro";
+      d.innerHTML = "<p><strong></strong></p><p class='sua'></p><p class='certa-txt'></p><p class='ref'></p>";
+      const p = d.querySelectorAll("p");
+      p[0].firstChild.textContent = q.pergunta;
+      p[1].textContent = `Você marcou: ${q.opcoes[escolhida]}`;
+      p[2].textContent = `Certa: ${q.opcoes[q.correta]}`;
+      p[3].textContent = `${q.explicacao} ${q.referencia}.`;
+      lista.appendChild(d);
+    });
+  }
+  mostrarTela("telaResultado");
+}
+
+function voltarAoMenu() {
+  jogo.rodando = false;
+  pararRelogio();
+  clearTimeout(jogo.espera);
+  jogo.modo = null;
+  atualizarMenu();
+  mostrarTela("telaInicio");
+}
+
+// ---------- ajustes ----------
+let rascunho = { ...salvo.cfg };
+function marcarChips() {
+  document.querySelectorAll("#chipsTempo button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.tempo === rascunho.tempo)));
+  document.querySelectorAll("#chipsVidas button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.vidas === rascunho.vidas)));
+  const max = jogo.banco.length;
+  document.querySelectorAll("#chipsQtd button").forEach((b) => {
+    const v = b.dataset.qtd === "max" ? max : +b.dataset.qtd;
+    b.setAttribute("aria-pressed", String(v === rascunho.qtd));
+  });
+  $("qtdRange").value = rascunho.qtd;
+  $("qtdNumero").value = rascunho.qtd;
+}
+function limitarQtd(n) {
+  n = parseInt(n, 10);
+  return Math.max(1, Math.min(jogo.banco.length || 1, isNaN(n) ? 1 : n));
+}
+function abrirPainel() {
+  rascunho = { ...salvo.cfg };
+  marcarChips();
+  const emJogo = jogo.modo && $("telaPergunta").classList.contains("ativa");
+  $("btnResetar").textContent = emJogo ? "Salvar e reiniciar a partida" : "Salvar ajustes";
+  $("notaReset").textContent = emJogo
+    ? "A partida atual recomeça do zero com os novos ajustes."
+    : "Os ajustes valem para as próximas partidas.";
+  $("painel").classList.add("aberto");
+  $("painel").setAttribute("aria-hidden", "false");
+  $("fundoPainel").hidden = false;
+  $("btnFecharPainel").focus();
+}
+function fecharPainel() {
+  $("painel").classList.remove("aberto");
+  $("painel").setAttribute("aria-hidden", "true");
+  $("fundoPainel").hidden = true;
+}
+function salvarAjustes() {
+  rascunho.qtd = limitarQtd($("qtdNumero").value);
+  salvo.cfg = { ...rascunho };
+  gravar();
+  fecharPainel();
+  const emJogo = jogo.modo && $("telaPergunta").classList.contains("ativa");
+  if (emJogo) iniciar(jogo.modo);
+  else atualizarMenu();
+}
+let confirmarZerar = 0;
+function zerarDados() {
+  const b = $("btnZerar");
+  if (!confirmarZerar) {
+    b.textContent = "Toque de novo para apagar";
+    confirmarZerar = setTimeout(() => { confirmarZerar = 0; b.textContent = "Apagar recordes e erros guardados"; }, 3000);
+    return;
+  }
+  clearTimeout(confirmarZerar);
+  confirmarZerar = 0;
+  salvo.recordes = { classico: null, tempo: {}, sobrevivencia: {} };
+  salvo.erros = [];
+  gravar();
+  b.textContent = "Recordes e erros apagados";
+  atualizarMenu();
+  setTimeout(() => (b.textContent = "Apagar recordes e erros guardados"), 2500);
+}
+
+// ---------- eventos ----------
+document.querySelectorAll(".modo").forEach((b) => b.addEventListener("click", () => iniciar(b.dataset.modo)));
+$("btnProxima").addEventListener("click", avancar);
+$("btnDeNovo").addEventListener("click", () =>
+  iniciar(jogo.modo === "revisao" && salvo.erros.length === 0 ? "classico" : jogo.modo));
+$("btnMenu").addEventListener("click", voltarAoMenu);
+$("btnSair").addEventListener("click", voltarAoMenu);
+$("btnPainel").addEventListener("click", abrirPainel);
+$("btnFecharPainel").addEventListener("click", fecharPainel);
+$("fundoPainel").addEventListener("click", fecharPainel);
+$("btnResetar").addEventListener("click", salvarAjustes);
+$("btnZerar").addEventListener("click", zerarDados);
+
+$("qtdRange").addEventListener("input", (e) => { rascunho.qtd = +e.target.value; marcarChips(); });
+$("qtdNumero").addEventListener("change", (e) => { rascunho.qtd = limitarQtd(e.target.value); marcarChips(); });
+document.querySelectorAll("#chipsQtd button").forEach((b) => b.addEventListener("click", () => {
+  rascunho.qtd = b.dataset.qtd === "max" ? jogo.banco.length : limitarQtd(b.dataset.qtd); marcarChips();
+}));
+document.querySelectorAll("#chipsTempo button").forEach((b) => b.addEventListener("click", () => { rascunho.tempo = +b.dataset.tempo; marcarChips(); }));
+document.querySelectorAll("#chipsVidas button").forEach((b) => b.addEventListener("click", () => { rascunho.vidas = +b.dataset.vidas; marcarChips(); }));
+
+// teclado: 1–4 ou A–D responde, Enter avança, Esc fecha os ajustes
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") return fecharPainel();
+  if (!$("telaPergunta").classList.contains("ativa") || $("painel").classList.contains("aberto")) return;
+  if (e.target.tagName === "INPUT") return;
+  const t = e.key.toUpperCase();
+  const idx = "1234".includes(t) && t.length === 1 ? Number(t) - 1 : LETRAS.indexOf(t);
+  const respondida = $("opcoes").firstChild?.disabled;
+  if (idx >= 0 && !respondida) responder(idx);
+  else if (e.key === "Enter" && !$("btnProxima").hidden) { e.preventDefault(); avancar(); }
+});
+
+$("arquivoJson").addEventListener("change", async (e) => {
+  const arq = e.target.files[0];
+  if (!arq) return;
+  try { iniciarComDados(JSON.parse(await arq.text())); }
+  catch { $("erroCarga").querySelector("p").textContent = "Esse arquivo não é o perguntas.json do quiz. Escolha o arquivo certo."; }
+});
+
+// ---------- início ----------
+atualizarMenu();
+carregarPerguntas().then(iniciarComDados).catch(() => { $("erroCarga").hidden = false; });
+
+</script>
+</body>
+</html>
